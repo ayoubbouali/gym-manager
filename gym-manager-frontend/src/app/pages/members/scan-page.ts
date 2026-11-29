@@ -4,14 +4,18 @@ import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { MemberView } from '../../core/models';
 import { apiError } from '../../core/notify.service';
+import { ScanVerdict } from './scan-verdict';
 
-/** Target of the member card's QR code: the server checks the token, then the member's card opens. */
+/** Target of the member card's QR code: the server checks the token, the verdict shows, then the member's card opens. */
 @Component({
   selector: 'app-scan-page',
-  imports: [RouterLink, MatButtonModule, LucideAngularModule],
+  imports: [RouterLink, MatButtonModule, LucideAngularModule, ScanVerdict],
   template: `
-    @if (error(); as message) {
+    @if (member(); as m) {
+      <app-scan-verdict [member]="m" (dismissed)="openCard(m.code)" (openCard)="openCard($event)" />
+    } @else if (error(); as message) {
       <div class="card empty-state">
         <lucide-icon name="triangle-alert" [size]="40" />
         <h2>QR code refusé</h2>
@@ -37,6 +41,7 @@ export class ScanPage {
   protected readonly canList = inject(AuthService).can('MEMBERS');
   readonly token = input.required<string>();
   protected readonly error = signal<string | null>(null);
+  protected readonly member = signal<MemberView | null>(null);
 
   constructor() {
     effect(() => {
@@ -47,11 +52,15 @@ export class ScanPage {
 
   private async check(token: string): Promise<void> {
     this.error.set(null);
+    this.member.set(null);
     try {
-      const { code } = await this.api.scanMember(token);
-      await this.router.navigate(['/fiche', code], { replaceUrl: true });
+      this.member.set((await this.api.scanMember(token)).member);
     } catch (e) {
       this.error.set(apiError(e)?.message ?? 'Impossible de vérifier ce QR code : vérifiez votre connexion.');
     }
+  }
+
+  protected openCard(code: string): void {
+    this.router.navigate(['/fiche', code], { replaceUrl: true }).catch(() => undefined);
   }
 }

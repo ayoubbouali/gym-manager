@@ -29,6 +29,14 @@ class StaticCacheTest {
     }
 
     @Test
+    @DisplayName("Un drapeau référencé par le CSS (media/) est servi et mis en cache un an")
+    void mediaFileIsServed() throws Exception {
+        mvc.perform(get("/media/ma-TESTHASH.svg"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=31536000, public, immutable"));
+    }
+
+    @Test
     @DisplayName("Une image publique non hachée est mise en cache un jour, quel que soit son format")
     void unhashedImageIsCachedForADay() throws Exception {
         for (String path : new String[]{"/test-cache/pixel.png", "/test-cache/pixel.jpeg"}) {

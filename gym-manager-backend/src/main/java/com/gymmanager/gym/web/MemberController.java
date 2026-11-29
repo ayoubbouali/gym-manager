@@ -67,14 +67,18 @@ public class MemberController {
                 portal.access(m.id()));
     }
 
-    public record ScannedMember(String code) {
+    /** {@code member} carries what the desk checks at a glance: photo, state, days left, balance. */
+    public record ScannedMember(String code, MemberView member) {
     }
 
     /** The member behind a scanned QR code; 410 once it is no longer the one on the member's screen. */
     @GetMapping("/scan/{token}")
     public ScannedMember scan(@PathVariable String token) {
-        return qr.verify(token).map(ScannedMember::new).orElseThrow(() -> new ApiException(HttpStatus.GONE,
+        String code = qr.verify(token).orElseThrow(() -> new ApiException(HttpStatus.GONE,
                 "QR code expiré : demandez à l'adhérent de le présenter à nouveau.", null, "QR_EXPIRED"));
+        MemberView m = state.load().members().stream().filter(x -> x.code().equalsIgnoreCase(code)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Aucun adhérent avec le code " + code + "."));
+        return new ScannedMember(code, m);
     }
 
     /** Creates the member area access, or sends a new temporary code; the WhatsApp link carries it to the member. */

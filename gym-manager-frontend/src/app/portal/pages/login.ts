@@ -7,6 +7,7 @@ import { errorMessage } from '../../core/notify.service';
 import { logoUrl } from '../../site/site-data';
 import { PortalAuthService } from '../portal-auth.service';
 import { PortalPhoneField } from '../portal-phone-field';
+import { isValidPhone } from '../../shared/phone-input';
 import { PortalTheme } from '../portal-theme';
 
 /**
@@ -102,6 +103,10 @@ export class PortalLoginPage {
   async submit(): Promise<void> {
     if (!this.phone.trim() || !this.password) {
       this.error.set('Saisissez votre numéro de téléphone et votre mot de passe.');
+      return;
+    }
+    if (!isValidPhone(this.phone, this.country)) {
+      this.error.set('Numéro de téléphone invalide pour le pays choisi.');
       return;
     }
     this.busy.set(true);

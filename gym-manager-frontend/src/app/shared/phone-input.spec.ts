@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../core/config.service';
 import { APP_ICONS } from '../core/icons';
 import { PhoneCountry } from '../core/models';
-import { PhoneInput, PhoneValue, filterCountries, phoneCountryOf } from './phone-input';
+import { PhoneInput, PhoneValue, filterCountries, isValidPhone, phoneChars, phoneCountryOf } from './phone-input';
 
 const COUNTRIES: PhoneCountry[] = [
   { code: 'CA', label: 'Canada', dialCode: '1', example: '506 234 5678', primary: false },
@@ -44,6 +44,30 @@ describe('téléphone : pays d’un numéro enregistré', () => {
 class Host {
   ctrl = new FormControl<PhoneValue>({ country: null, number: '' }, { nonNullable: true });
 }
+
+describe('téléphone : format', () => {
+  it('lettres et symboles sont retirés, chiffres et séparateurs gardés', () => {
+    expect(phoneChars('06abc12 34-56.78')).toBe('0612 34-56.78');
+    expect(phoneChars('+33 (6) 12/34*56#78')).toBe('+33 (6) 12/345678');
+  });
+
+  it('Maroc : tout numéro 05/06/07 à 10 chiffres est accepté, comme sur le serveur', () => {
+    expect(isValidPhone('06 12 34 56 78', 'MA')).toBe(true);
+    expect(isValidPhone('0745123456', 'MA')).toBe(true);
+    expect(isValidPhone('+212 6 12 34 56 78', 'MA')).toBe(true);
+    expect(isValidPhone('061234567', 'MA')).toBe(false);
+    expect(isValidPhone('06123456789', 'MA')).toBe(false);
+    expect(isValidPhone('0112345678', 'MA')).toBe(false);
+  });
+
+  it('autres pays : numéro valide pour l’indicatif du pays choisi', () => {
+    expect(isValidPhone('06 12 34 56 78', 'FR')).toBe(true);
+    expect(isValidPhone('+33612345678', 'FR')).toBe(true);
+    expect(isValidPhone('+33612345678', 'MA')).toBe(false);
+    expect(isValidPhone('0612', 'FR')).toBe(false);
+    expect(isValidPhone('06abc', 'FR')).toBe(false);
+  });
+});
 
 describe('champ téléphone', () => {
   let f: ComponentFixture<Host>;
@@ -105,5 +129,32 @@ describe('champ téléphone', () => {
     numberInput().dispatchEvent(new Event('input'));
     expect(f.componentInstance.ctrl.valid).toBe(true);
     expect(f.componentInstance.ctrl.value).toEqual({ country: 'MA', number: '0612345678' });
+  });
+
+  it('format invalide pour le pays : erreur affichée sous le champ', () => {
+    numberInput().value = '0612';
+    numberInput().dispatchEvent(new Event('input'));
+    numberInput().dispatchEvent(new Event('blur'));
+    f.detectChanges();
+    expect(f.componentInstance.ctrl.hasError('phone')).toBe(true);
+    expect(el().querySelector('mat-error')?.textContent).toContain('Numéro invalide pour Maroc');
+  });
+
+  it('les lettres collées sont retirées du numéro', () => {
+    numberInput().value = '06ab12 34 56 78';
+    numberInput().dispatchEvent(new Event('input'));
+    f.detectChanges();
+    expect(numberInput().value).toBe('0612 34 56 78');
+    expect(f.componentInstance.ctrl.value).toEqual({ country: 'MA', number: '0612 34 56 78' });
+    expect(f.componentInstance.ctrl.valid).toBe(true);
+  });
+
+  it('une lettre tapée est bloquée avant d’entrer dans le champ', () => {
+    const ev = new InputEvent('beforeinput', { data: 'a', inputType: 'insertText', cancelable: true });
+    numberInput().dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    const digit = new InputEvent('beforeinput', { data: '6', inputType: 'insertText', cancelable: true });
+    numberInput().dispatchEvent(digit);
+    expect(digit.defaultPrevented).toBe(false);
   });
 });

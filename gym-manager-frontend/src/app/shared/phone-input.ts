@@ -8,6 +8,7 @@ import { MatFormFieldModule, SubscriptSizing } from '@angular/material/form-fiel
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { LucideAngularModule } from 'lucide-angular';
+import { CountryCode, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min';
 import { ConfigService } from '../core/config.service';
 import { PhoneCountry } from '../core/models';
 
@@ -35,6 +36,38 @@ export function filterCountries(countries: PhoneCountry[], query: string): Phone
   return countries.filter((c) => (digits ? c.dialCode.startsWith(digits) : normalize(c.label).includes(q)));
 }
 
+/** Characters a phone number may be typed with; the server strips the separators. */
+const PHONE_CHARS = /[^\d\s+().\-/]/g;
+
+/** Drops what cannot belong to a phone number (letters, symbols), as it is typed or pasted. */
+export function phoneChars(value: string): string {
+  return value.replace(PHONE_CHARS, '');
+}
+
+/** Blocks a typed character that cannot belong to a phone number; a paste is cleaned by {@link phoneChars}. */
+export function blockNonPhoneChars(ev: InputEvent): void {
+  if (ev.data && ev.inputType.startsWith('insert') && ev.inputType !== 'insertFromPaste' && phoneChars(ev.data) !== ev.data) {
+    ev.preventDefault();
+  }
+}
+
+/**
+ * Same rules as the server (RegionalCatalog.parsePhone): the number must be valid for the chosen country's dial code;
+ * Morocco accepts any 10-digit 05/06/07 number, since libphonenumber misses allocated ranges (074, 079…).
+ */
+export function isValidPhone(raw: string, country: string): boolean {
+  const v = raw.replace(/[\s.\-()/]/g, '');
+  if (!/^\+?\d{1,20}$/.test(v)) return false;
+  try {
+    const n = parsePhoneNumberFromString(v, country as CountryCode);
+    if (!n || n.countryCallingCode !== getCountryCallingCode(country as CountryCode)) return false;
+    if (n.countryCallingCode === '212' && /^0[5-7]\d{8}$/.test('0' + n.nationalNumber)) return true;
+    return n.isValid();
+  } catch {
+    return false;
+  }
+}
+
 function normalize(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
@@ -59,9 +92,10 @@ function normalize(s: string): string {
       </button>
       <input #number matInput type="tel" inputmode="tel" autocomplete="tel" [id]="inputId()" [formControl]="ctrl" [required]="required()"
              [placeholder]="current()?.example ?? ''" [errorStateMatcher]="matcher" [attr.aria-label]="label() ? null : 'Téléphone'"
-             (blur)="onTouched()" />
+             (beforeinput)="blockNonPhoneChars($event)" (blur)="onTouched()" />
       @if (hint()) {<mat-hint>{{ hint() }}</mat-hint>}
       @if (requiredError()) {<mat-error>Téléphone requis</mat-error>}
+      @else if (formatError()) {<mat-error>Numéro invalide pour {{ current()?.label ?? 'ce pays' }}</mat-error>}
     </mat-form-field>
     <mat-menu #menu="matMenu" class="phone-country-menu" (closed)="query.set('')">
       <div class="phone-country-search" (click)="$event.stopPropagation()" (keydown)="searchKey($event)">
@@ -86,6 +120,7 @@ export class PhoneInput implements ControlValueAccessor, Validator {
   required = input(false, { transform: booleanAttribute });
   subscriptSizing = input<SubscriptSizing>('fixed');
 
+  protected readonly blockNonPhoneChars = blockNonPhoneChars;
   private config = inject(ConfigService);
   readonly ctrl = new FormControl('', { nonNullable: true });
   readonly query = signal('');
@@ -109,11 +144,19 @@ export class PhoneInput implements ControlValueAccessor, Validator {
 
   constructor() {
     this.config.loadPhoneCountries();
-    this.ctrl.valueChanges.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => this.emit());
+    this.ctrl.valueChanges.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((v) => {
+      const clean = phoneChars(v);
+      if (clean !== v) this.ctrl.setValue(clean);
+      else this.emit();
+    });
   }
 
   requiredError(): boolean {
     return !!this.outer?.hasError('required');
+  }
+
+  formatError(): boolean {
+    return !!this.outer?.hasError('phone');
   }
 
   opened(): void {
@@ -158,6 +201,8 @@ export class PhoneInput implements ControlValueAccessor, Validator {
 
   validate(control: AbstractControl): ValidationErrors | null {
     this.outer = control;
-    return this.required() && !this.ctrl.value.trim() ? { required: true } : null;
+    const value = this.ctrl.value.trim();
+    if (!value) return this.required() ? { required: true } : null;
+    return isValidPhone(value, this.country()) ? null : { phone: true };
   }
 }

@@ -1,9 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DOCUMENT, DestroyRef, ElementRef, InjectionToken, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { ApiService } from '../../core/api.service';
+import { MemberView } from '../../core/models';
 import { apiError } from '../../core/notify.service';
+import { ScanVerdict, scanVerdict } from './scan-verdict';
 
 /** Token carried by a member card QR code (`<origin>/scan/<token>`), or null for any other content or site. */
 export function tokenFromQr(text: string, origin: string): string | null {
@@ -92,13 +95,19 @@ export const QR_READER = new InjectionToken<() => Promise<QrReader>>('QR_READER'
 const MAX_FRAME = 720;
 /** About 6 frames per second. */
 const FRAME_MS = 166;
-/** How long a refusal stays on screen; the same content is not sent again meanwhile. */
+/** How long a notice stays on screen; the same content is not sent again meanwhile. */
 const NOTICE_MS = 3000;
+/** How long a verdict stays before the scanner resumes: a refusal is left longer, the desk has to act on it. */
+export const GRANTED_MS = 3500;
+export const REFUSED_MS = 6000;
+
+/** Verdict on screen: the member of a valid card, or why the QR code was refused. */
+type Verdict = { member: MemberView; text: string } | { message: string; text: string };
 
 /** Built-in QR code reader: the staff member scans a member card inside the signed-in application. */
 @Component({
   selector: 'app-scanner-page',
-  imports: [MatButtonModule, LucideAngularModule],
+  imports: [MatButtonModule, LucideAngularModule, ScanVerdict],
   template: `
     <div class="card no-pad scanner">
       <div class="viewport" [hidden]="!!problem()">
@@ -110,6 +119,10 @@ const NOTICE_MS = 3000;
           <p class="notice error" role="alert">{{ message }}</p>
         }
       </div>
+      @if (verdict(); as v) {
+        <app-scan-verdict [member]="memberOf(v)" [message]="messageOf(v)"
+                          [duration]="verdictMs(v)" (dismissed)="next()" (openCard)="openCard($event)" />
+      }
       @if (problem(); as message) {
         <div class="empty-state">
           <lucide-icon name="camera" [size]="40" />
@@ -142,6 +155,7 @@ export class ScannerPage {
   protected readonly problem = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly checking = signal(false);
+  protected readonly verdict = signal<Verdict | null>(null);
   protected readonly cameras = signal<MediaDeviceInfo[]>([]);
   /** Chosen camera; none means the back camera. */
   private deviceId: string | null = null;
@@ -229,7 +243,7 @@ export class ScannerPage {
   private schedule(run: number): void {
     this.frame = setTimeout(() => {
       if (run !== this.run) return;
-      if (!this.checking()) {
+      if (!this.checking() && !this.verdict()) {
         const el = this.video()?.nativeElement;
         const text = el && this.reader?.(el);
         if (text) void this.read(text, run);
@@ -242,21 +256,47 @@ export class ScannerPage {
     if (this.last && this.last.text === text && Date.now() < this.last.until) return;
     const token = tokenFromQr(text, this.doc.location.origin);
     if (!token) {
-      this.refuse(text, NOT_A_CARD);
+      this.verdict.set({ message: NOT_A_CARD, text });
       return;
     }
     this.checking.set(true);
-    let code: string;
     try {
-      ({ code } = await this.api.scanMember(token));
+      const { member } = await this.api.scanMember(token);
+      // a verified card is shown even if the page went to the background meanwhile
+      this.verdict.set({ member, text });
     } catch (e) {
-      if (run === this.run) this.refuse(text, apiError(e)?.message ?? 'Impossible de vérifier ce QR code : vérifiez votre connexion.');
-      return;
+      if (run !== this.run) return;
+      const error = apiError(e);
+      // an expired or forged card is a refusal; a network failure is not the member's fault
+      const gone = e instanceof HttpErrorResponse && (e.status === 410 || e.status === 404);
+      if (error && gone) this.verdict.set({ message: error.message, text });
+      else this.refuse(text, error?.message ?? 'Impossible de vérifier ce QR code : vérifiez votre connexion.');
     } finally {
       this.checking.set(false);
     }
-    // a verified card opens even if the page went to the background meanwhile
-    this.doc.defaultView?.navigator.vibrate?.(80);
+  }
+
+  protected memberOf(v: Verdict): MemberView | null {
+    return 'member' in v ? v.member : null;
+  }
+
+  protected messageOf(v: Verdict): string {
+    return 'message' in v ? v.message : '';
+  }
+
+  protected verdictMs(v: Verdict): number {
+    return 'member' in v && scanVerdict(v.member).granted ? GRANTED_MS : REFUSED_MS;
+  }
+
+  /** Back to scanning; the same QR code shown a moment longer is not read again. */
+  protected next(): void {
+    const v = this.verdict();
+    if (v) this.last = { text: v.text, until: Date.now() + NOTICE_MS };
+    this.verdict.set(null);
+  }
+
+  protected openCard(code: string): void {
+    this.verdict.set(null);
     this.router.navigate(['/fiche', code]).catch(() => undefined);
   }
 

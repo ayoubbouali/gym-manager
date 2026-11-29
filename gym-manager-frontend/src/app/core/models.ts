@@ -207,6 +207,7 @@ export interface PortalAccess {
 /** The member behind a QR code scanned at the desk. */
 export interface ScannedMember {
   code: string;
+  member: MemberView;
 }
 
 export interface MemberCard {

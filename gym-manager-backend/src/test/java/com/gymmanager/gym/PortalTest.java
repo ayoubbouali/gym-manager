@@ -553,13 +553,15 @@ class PortalTest {
     }
 
     @Test
-    @DisplayName("QR valide : le scan renvoie le code de l'adhérent, aussi pour un rôle qui n'a que la fiche adhérent")
+    @DisplayName("QR valide : le scan renvoie le code et le résumé de l'adhérent, aussi pour un rôle qui n'a que la fiche adhérent")
     void qrValid() throws Exception {
         String code = memberCode("0646913810");
         MockHttpSession s = memberWithPassword("0646913810", memberId(code), "Adherent2026");
         String token = qrToken(s);
         assertThat(token).matches("[A-Za-z0-9_-]+").hasSizeLessThanOrEqualTo(43);
-        scan(admin, token).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
+        scan(admin, token).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.member.code").value(code)).andExpect(jsonPath("$.member.state").isString())
+                .andExpect(jsonPath("$.member.hasPhoto").isBoolean());
         scan(staffWith("lecteur", "MEMBER_CARD"), token).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
     }
 

@@ -12,14 +12,6 @@
     height: 34px; width: auto; max-width: 92px; object-fit: contain; flex-shrink: 0;
     filter: drop-shadow(0 4px 10px rgba(255, 59, 47, 0.3));
   }
-  .p-avatar {
-    width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
-    box-shadow: 0 0 0 2px var(--p-bg), 0 0 0 4px var(--p-hot-2);
-    &.initials {
-      display: grid; place-items: center; background: var(--p-heat); color: #fff; font-weight: 750; font-size: 15px;
-      letter-spacing: 0.02em; box-shadow: none;
-    }
-  }
   .p-top {
     position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
     padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
@@ -77,15 +69,5 @@
       filter: drop-shadow(0 10px 24px rgba(255, 59, 47, 0.32));
     }
     .p-brand:hover .p-brand-logo { transform: scale(1.04); }
-    .p-me {
-      display: flex; align-items: center; gap: 12px; padding: 10px; margin-bottom: 6px; border-radius: 18px;
-      text-decoration: none; border: 1px solid var(--p-line); background: var(--p-surface-2); transition: border-color 0.2s;
-      &:hover, &.on { border-color: var(--p-hot-2); }
-    }
-    .p-me-text {
-      min-width: 0;
-      b { display: block; font-size: 14px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      small { color: var(--p-muted); font-size: 12px; }
-    }
   }
 }

@@ -32,16 +32,6 @@ interface Tab {
         }
       </nav>
       <span class="p-grow"></span>
-      @if (portal.me(); as m) {
-        <a class="p-me" routerLink="/espace/profil" routerLinkActive="on" aria-label="Mon profil">
-          @if (portal.photoUrl(); as src) {
-            <img class="p-avatar" [src]="src" alt="" />
-          } @else {
-            <span class="p-avatar initials" aria-hidden="true">{{ m.firstName.charAt(0) }}{{ m.lastName.charAt(0) }}</span>
-          }
-          <span class="p-me-text"><b>{{ m.firstName }} {{ m.lastName }}</b><small>{{ m.code }}</small></span>
-        </a>
-      }
       <button type="button" class="p-rail-btn" (click)="theme.toggle()">
         <lucide-icon [name]="theme.dark() ? 'sun' : 'moon'" [size]="18" />{{ theme.dark() ? 'Thème clair' : 'Thème sombre' }}
       </button>

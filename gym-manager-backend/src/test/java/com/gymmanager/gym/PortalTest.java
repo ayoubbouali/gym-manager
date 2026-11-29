@@ -133,6 +133,21 @@ class PortalTest {
     // ------------------------------------------------------------------ tests
 
     @Test
+    @DisplayName("Le pays choisi à la connexion sert à lire le numéro national ; la liste des pays est publique")
+    void loginCountry() throws Exception {
+        call(null, get("/api/public/phone-countries"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == 'MA')].dialCode").value("212"))
+                .andExpect(jsonPath("$[?(@.code == 'FR')].dialCode").value("33"));
+        long id = memberId(memberCode("0646913810"));
+        jdbc.update("UPDATE members SET phone = '+33612345678' WHERE id = ?", id);
+        String temp = createAccess(id);
+        call(null, post("/api/portal/login"), Map.of("phone", "06 12 34 56 78", "country", "MA", "password", temp))
+                .andExpect(status().isUnauthorized());
+        call(null, post("/api/portal/login"), Map.of("phone", "06 12 34 56 78", "country", "FR", "password", temp))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("Première connexion avec le code, téléphone saisi en national ou en E.164, puis choix du mot de passe obligatoire")
     void firstLogin() throws Exception {
         String code = memberCode("0646913810");

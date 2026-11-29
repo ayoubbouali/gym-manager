@@ -72,12 +72,13 @@ public class PortalAccountService {
     // ---------------------------------------------------------------- sign-in
 
     /** Returns the member id; failures are counted by {@link LoginThrottle} and always get the same answer. */
-    public Long login(String phone, String password, String ip) {
+    public Long login(String phone, String phoneCountry, String password, String ip) {
         if (phone == null || phone.isBlank() || password == null || password.isEmpty()) {
             throw ApiException.badRequest("Saisissez votre numéro de téléphone et votre mot de passe.");
         }
         String country = settings.config().country();
-        String canonical = RegionalCatalog.canonicalPhone(phone, country);
+        // the typed number is read in the country picked on the sign-in page, stored ones in the club's
+        String canonical = RegionalCatalog.canonicalPhone(phone, RegionalCatalog.isCountry(phoneCountry) ? phoneCountry : country);
         String identifier = "member:" + (canonical != null ? canonical : phone.replaceAll("\\s", ""));
         LoginThrottle.Attempt attempt = throttle.acquire(identifier, ip);
         Long memberId = canonical == null ? null : authenticate(canonical, password, country);

@@ -3,6 +3,7 @@ package com.gymmanager.gym.web;
 import com.gymmanager.gym.common.FileStorage;
 import com.gymmanager.gym.domain.Staff;
 import com.gymmanager.gym.repository.StaffRepository;
+import com.gymmanager.gym.settings.RegionalCatalog;
 import com.gymmanager.gym.web.PublicSiteService.Site;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Duration;
+import java.util.List;
 
 /** Public showcase site: its data, the stream announcing each change, and the images it shows. */
 @RestController
@@ -31,6 +33,12 @@ public class PublicSiteController {
     @GetMapping("/site")
     public ResponseEntity<Site> site() {
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(PublicSiteService.TTL).cachePublic()).body(site.current());
+    }
+
+    /** Countries of the member sign-in phone field, which is shown before any session. */
+    @GetMapping("/phone-countries")
+    public ResponseEntity<List<RegionalCatalog.PhoneCountry>> phoneCountries() {
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePublic()).body(RegionalCatalog.PHONE_COUNTRIES);
     }
 
     @GetMapping(path = "/site/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

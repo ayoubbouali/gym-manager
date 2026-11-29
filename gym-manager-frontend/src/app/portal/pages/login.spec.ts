@@ -35,6 +35,10 @@ describe('connexion adhérent', () => {
   beforeEach(() => {
     portal = {
       login: vi.fn(),
+      phoneCountries: vi.fn().mockResolvedValue([
+        { code: 'FR', label: 'France', dialCode: '33', example: '06 12 34 56 78', primary: true },
+        { code: 'MA', label: 'Maroc', dialCode: '212', example: '06 12 34 56 78', primary: true },
+      ]),
       ensureLoaded: vi.fn().mockResolvedValue(null),
       site: vi.fn().mockResolvedValue({ club: { name: 'Club Test', hasLogo: false } }),
     };
@@ -49,7 +53,7 @@ describe('connexion adhérent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const f = await render();
     await submit(f, ' 06 46 91 38 10 ', 'Code2345abcd');
-    expect(portal['login']).toHaveBeenCalledWith('06 46 91 38 10', 'Code2345abcd');
+    expect(portal['login']).toHaveBeenCalledWith('06 46 91 38 10', 'MA', 'Code2345abcd');
     expect(String(navigate.mock.calls.at(-1)![0])).toBe('/espace/mot-de-passe');
   });
 
@@ -79,5 +83,39 @@ describe('connexion adhérent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     await render();
     expect(String(navigate.mock.calls.at(-1)![0])).toBe('/espace');
+  });
+
+  it('le logo ramène au site du club', async () => {
+    const el = (await render()).nativeElement as HTMLElement;
+    const link = el.querySelector('.p-auth-logo-link') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/');
+    expect(link.getAttribute('aria-label')).toBe('Retour au site du club');
+  });
+
+  it('le Maroc est le pays par défaut, en tête de liste, et le pays choisi part avec la connexion', async () => {
+    portal['login'].mockResolvedValue(portalMe());
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const f = await render();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.p-phone-country .fi-ma')).not.toBeNull();
+    expect(el.querySelector('.p-phone-dial')!.textContent).toBe('+212');
+
+    (el.querySelector('.p-phone-country') as HTMLButtonElement).click();
+    f.detectChanges();
+    const names = [...el.querySelectorAll('.p-phone-name')].map((n) => n.textContent);
+    expect(names).toEqual(['Maroc', 'France']);
+
+    const search = el.querySelector('.p-phone-search input') as HTMLInputElement;
+    search.value = '+33';
+    search.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    expect([...el.querySelectorAll('.p-phone-name')].map((n) => n.textContent)).toEqual(['France']);
+    (el.querySelector('.p-phone-opt') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('.p-phone-panel')).toBeNull();
+    expect(el.querySelector('.p-phone-dial')!.textContent).toBe('+33');
+
+    await submit(f, '06 12 34 56 78', 'Code2345abcd');
+    expect(portal['login']).toHaveBeenCalledWith('06 12 34 56 78', 'FR', 'Code2345abcd');
   });
 });

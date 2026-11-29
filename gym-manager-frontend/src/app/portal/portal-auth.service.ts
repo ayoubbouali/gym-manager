@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
+import { PhoneCountry } from '../core/models';
 import { MyActivity, MySubscription, PortalMe } from './portal.models';
 import { formatAmount } from '../core/format';
 import { SiteData, SiteDataService } from '../site/site-data';
@@ -12,6 +13,7 @@ export class PortalAuthService {
   private router = inject(Router);
   private siteData = inject(SiteDataService);
   private siteLoad: Promise<SiteData> | null = null;
+  private countriesLoad: Promise<PhoneCountry[]> | null = null;
 
   readonly me = signal<PortalMe | null>(null);
   private checked = false;
@@ -39,11 +41,21 @@ export class PortalAuthService {
     return me;
   }
 
-  async login(phone: string, password: string): Promise<PortalMe> {
-    const me = await this.api.post<PortalMe>('/portal/login', { phone, password });
+  /** {@code country}: ISO code the typed number is read in. */
+  async login(phone: string, country: string, password: string): Promise<PortalMe> {
+    const me = await this.api.post<PortalMe>('/portal/login', { phone, country, password });
     this.me.set(me);
     this.checked = true;
     return me;
+  }
+
+  /** Countries of the sign-in phone field (public, loaded once). */
+  phoneCountries(): Promise<PhoneCountry[]> {
+    this.countriesLoad ??= this.api.get<PhoneCountry[]>('/public/phone-countries').catch((e) => {
+      this.countriesLoad = null;
+      throw e;
+    });
+    return this.countriesLoad;
   }
 
   async changePassword(currentPassword: string | null, newPassword: string): Promise<void> {

@@ -81,7 +81,7 @@ public class PortalController {
 
     @PostMapping("/login")
     public PortalMe login(@RequestBody PortalLoginRequest r, HttpServletRequest req, HttpServletResponse res) {
-        Long memberId = accounts.login(r.phone(), r.password(), req.getRemoteAddr());
+        Long memberId = accounts.login(r.phone(), r.country(), r.password(), req.getRemoteAddr());
         HttpSession old = req.getSession(false);
         if (old != null) old.invalidate();
         req.getSession(true); // new session id (protection against session fixation)

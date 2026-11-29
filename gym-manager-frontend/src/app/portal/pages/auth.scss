@@ -8,8 +8,11 @@
     background: var(--p-heat); filter: blur(120px); opacity: 0.35; pointer-events: none;
   }
   .p-auth-card { width: min(100%, 420px); padding: 28px 22px; display: grid; animation: p-auth-in 0.7s var(--p-ease); }
-  .p-auth-logo { width: 120px; height: auto; margin: 0 auto 14px; filter: drop-shadow(0 10px 24px rgba(255, 59, 47, 0.35)); }
+  .p-auth-logo-link { justify-self: center; border-radius: 16px; transition: transform 0.3s var(--p-ease); }
+  .p-auth-logo-link:hover { transform: scale(1.04); }
+  .p-auth-logo { display: block; width: 120px; height: auto; margin: 0 auto 14px; filter: drop-shadow(0 10px 24px rgba(255, 59, 47, 0.35)); }
   .p-auth-card .p-title { margin: 6px 0 6px; }
+  .p-field > label { font-size: 13px; font-weight: 600; color: var(--p-muted); }
   .lead { margin: 0 0 20px; }
   .help { margin: 16px 0 0; text-align: center; }
   .back { margin-top: 14px; text-align: center; font-size: 14px; color: var(--p-muted); text-decoration: none; }

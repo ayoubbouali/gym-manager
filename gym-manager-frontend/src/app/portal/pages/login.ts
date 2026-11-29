@@ -5,23 +5,27 @@ import { LucideAngularModule } from 'lucide-angular';
 import { errorMessage } from '../../core/notify.service';
 import { logoUrl } from '../../site/site-data';
 import { PortalAuthService } from '../portal-auth.service';
+import { PortalPhoneField } from '../portal-phone-field';
 import { PortalTheme } from '../portal-theme';
 
 /** Member sign-in (/connexion): phone and password, or the temporary code received by WhatsApp. */
 @Component({
   selector: 'gm-portal-login',
-  imports: [FormsModule, RouterLink, LucideAngularModule],
+  imports: [FormsModule, RouterLink, LucideAngularModule, PortalPhoneField],
   template: `
     <div class="p-auth">
       <div class="p-auth-glow" aria-hidden="true"></div>
       <form class="p-card p-auth-card" (ngSubmit)="submit()" aria-labelledby="login-title">
-        <img class="p-auth-logo" [src]="logo()" alt="" />
+        <a class="p-auth-logo-link" routerLink="/" aria-label="Retour au site du club">
+          <img class="p-auth-logo" [src]="logo()" alt="" />
+        </a>
         <p class="p-kicker">{{ clubName() }}</p>
         <h1 id="login-title" class="p-title">Espace <span class="p-heat-text">adhérent</span></h1>
         <p class="p-muted lead">Suivez votre abonnement, vos paiements et votre planning.</p>
-        <label class="p-field"><span>Numéro de téléphone</span>
-          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" [(ngModel)]="phone" placeholder="06 12 34 56 78" required autofocus />
-        </label>
+        <div class="p-field">
+          <label for="login-phone">Numéro de téléphone</label>
+          <gm-portal-phone inputId="login-phone" [(number)]="phone" [(country)]="country" />
+        </div>
         <label class="p-field"><span>Mot de passe ou code provisoire</span>
           <span class="p-input-wrap">
             <input name="password" [type]="show() ? 'text' : 'password'" autocomplete="current-password" [(ngModel)]="password" required />
@@ -48,6 +52,7 @@ export class PortalLoginPage {
   private readonly portal = inject(PortalAuthService);
   private readonly router = inject(Router);
   protected phone = '';
+  protected country = 'MA';
   protected password = '';
   protected readonly show = signal(false);
   protected readonly busy = signal(false);
@@ -78,7 +83,7 @@ export class PortalLoginPage {
     this.busy.set(true);
     this.error.set('');
     try {
-      const me = await this.portal.login(this.phone.trim(), this.password);
+      const me = await this.portal.login(this.phone.trim(), this.country, this.password);
       this.router.navigateByUrl(me.mustChangePassword ? '/espace/mot-de-passe' : '/espace');
     } catch (e) {
       this.error.set(errorMessage(e));

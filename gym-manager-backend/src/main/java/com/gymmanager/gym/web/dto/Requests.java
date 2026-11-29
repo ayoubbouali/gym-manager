@@ -138,8 +138,11 @@ public final class Requests {
     public record LoginRequest(String username, String password) {
     }
 
-    /** Member area sign-in: the phone in any usual format, the password or the temporary code. */
-    public record PortalLoginRequest(String phone, String password) {
+    /**
+     * Member area sign-in: the phone in any usual format, the password or the temporary code. {@code country}: ISO
+     * code a national number is read in, null for the club's country.
+     */
+    public record PortalLoginRequest(String phone, String country, String password) {
     }
 
     public record ChangePasswordRequest(String currentPassword, String newPassword) {

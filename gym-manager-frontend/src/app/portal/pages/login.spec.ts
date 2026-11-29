@@ -1,7 +1,7 @@
 import { importProvidersFrom } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_ICONS } from '../../core/icons';
@@ -30,6 +30,10 @@ describe('connexion adhérent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     return el;
+  }
+
+  function withQuery(raison: string) {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { queryParamMap: convertToParamMap({ raison }) } } });
   }
 
   beforeEach(() => {
@@ -117,5 +121,33 @@ describe('connexion adhérent', () => {
 
     await submit(f, '06 12 34 56 78', 'Code2345abcd');
     expect(portal['login']).toHaveBeenCalledWith('06 12 34 56 78', 'FR', 'Code2345abcd');
+  });
+
+  it('explique la déconnexion quand le compte s’est connecté sur un autre appareil', async () => {
+    withQuery('autre-appareil');
+    const el = (await render()).nativeElement as HTMLElement;
+    expect(el.querySelector('.p-notice')!.textContent).toContain('votre compte est maintenant utilisé sur un autre appareil');
+  });
+
+  it('sans raison, aucun bandeau', async () => {
+    const el = (await render()).nativeElement as HTMLElement;
+    expect(el.querySelector('.p-notice')).toBeNull();
+  });
+
+  it('un appareil à autoriser affiche un écran dédié avec le message du serveur, puis permet de revenir', async () => {
+    portal['login'].mockRejectedValue(new HttpErrorResponse({
+      status: 403, error: { message: 'Demandez à l’accueil du club d’autoriser celui-ci.', code: 'DEVICE_APPROVAL_REQUIRED' },
+    }));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const f = await render();
+    const el = await submit(f, '0646913810', 'Adherent2026');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector('#device-title')!.textContent).toBe('Nouvel appareil');
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('autoriser celui-ci');
+
+    (el.querySelector('.device-refused button') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('form')).not.toBeNull();
   });
 });

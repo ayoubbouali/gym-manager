@@ -82,7 +82,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/payments/**", "/api/subscriptions/**").hasAuthority(a(Permission.MANAGE_PAYMENTS))
                         .requestMatchers("/api/payments/*/cancel").hasAuthority(a(Permission.MANAGE_PAYMENTS))
                         .requestMatchers(HttpMethod.POST, "/api/payments").hasAuthority(UserService.STAFF)
-                        .requestMatchers("/api/members/*/portal-access").hasAnyAuthority(a(Permission.MEMBERS), a(Permission.MEMBER_CARD))
+                        .requestMatchers("/api/members/*/portal-access/**").hasAnyAuthority(a(Permission.MEMBERS), a(Permission.MEMBER_CARD))
                         .requestMatchers("/api/members/**", "/api/registrations/**").hasAuthority(UserService.STAFF)
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAuthority(UserService.STAFF)
                         .requestMatchers("/api/packs/**", "/api/discounts/**", "/api/durations/**", "/api/sports/**", "/api/activities/**")

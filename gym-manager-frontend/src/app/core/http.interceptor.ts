@@ -7,7 +7,8 @@ import { PortalAuthService } from '../portal/portal-auth.service';
 
 /**
  * Staff API: redirects to the staff login on 401 and to the password page when a change is required; reloads the
- * permissions on 403. Member area API (/portal/): the same, towards the member login and password pages.
+ * permissions on 403. Member area API (/portal/): the same, towards the member login and password pages; a session
+ * replaced by a sign-in elsewhere goes to the login page with the reason.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
@@ -18,8 +19,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (!(err instanceof HttpErrorResponse)) return throwError(() => err);
       if (req.url.includes('/portal/')) {
         if (req.url.includes('/portal/login')) return throwError(() => err);
-        // without a loaded session, the route guards already send the visitor to the login page
-        if (err.status === 401 && portal.me()) {
+        if (err.status === 401 && err.error?.code === 'SESSION_REPLACED') {
+          // another sign-in took over the account: the login page says why
+          portal.clear();
+          router.navigateByUrl('/connexion?raison=autre-appareil');
+        } else if (err.status === 401 && portal.me()) {
+          // without a loaded session, the route guards already send the visitor to the login page
           portal.clear();
           router.navigateByUrl('/connexion');
         } else if (err.status === 403 && err.error?.code === 'MUST_CHANGE_PASSWORD') {

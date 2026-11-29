@@ -16,6 +16,15 @@ export interface PortalMe {
   member: MemberView;
   /** wa.me link asking the club to renew; null when the club has no phone. */
   whatsappClub: string | null;
+  /** The registered device (this browser); null before the first sign-in recorded one. */
+  device: MyDevice | null;
+}
+
+/** `since`: club date-time it became the member's device; `changesLeft`: changes possible without the club. */
+export interface MyDevice {
+  label: string;
+  since: string;
+  changesLeft: number;
 }
 
 /** A payment of the member; the staff's bookkeeping (who, notes, cancel reasons) is not sent. */

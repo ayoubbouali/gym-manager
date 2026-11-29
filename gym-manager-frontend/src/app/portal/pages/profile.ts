@@ -1,15 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
+import { FrDateTimePipe } from '../../core/format';
 import { errorMessage } from '../../core/notify.service';
 import { Reveal } from '../../site/motion';
 import { PortalAuthService } from '../portal-auth.service';
 import { PortalTheme } from '../portal-theme';
 
-/** Photo, phone shown to the club, password, theme and sign-out. */
+/** Photo, phone shown to the club, registered device, password, theme and sign-out. */
 @Component({
   selector: 'gm-portal-profile',
-  imports: [FormsModule, LucideAngularModule, Reveal],
+  imports: [FormsModule, LucideAngularModule, Reveal, FrDateTimePipe],
   template: `
     @if (portal.me(); as m) {
       <section class="p-card id" reveal>
@@ -37,6 +38,25 @@ import { PortalTheme } from '../portal-theme';
         <p class="phone">{{ m.phone }}</p>
         <p class="p-muted p-small">C’est votre identifiant de connexion. Pour le changer, adressez-vous à l’accueil du club.</p>
       </section>
+
+      @if (m.device; as d) {
+        <section class="p-card device" reveal [reveal]="90">
+          <div class="p-card-head"><lucide-icon name="smartphone" [size]="18" /><h2>Mon appareil</h2></div>
+          <p class="device-label">{{ d.label }}</p>
+          <p class="p-muted p-small">Enregistré le {{ d.since | frDateTime }}</p>
+          <p class="changes">
+            @if (d.changesLeft > 0) {
+              {{ d.changesLeft }} changement d’appareil possible sans passer par l’accueil.
+            } @else {
+              Changement d’appareil utilisé : pour vous connecter depuis un autre appareil, l’accueil du club devra l’autoriser.
+            }
+          </p>
+          <p class="p-muted p-small">
+            Votre compte ne s’ouvre que sur un appareil à la fois. Un autre navigateur, la navigation privée ou des données
+            de navigation effacées comptent comme un nouvel appareil.
+          </p>
+        </section>
+      }
 
       <form class="p-card" (ngSubmit)="changePassword()" reveal [reveal]="120">
         <div class="p-card-head"><lucide-icon name="key-round" [size]="18" /><h2>Mot de passe</h2></div>

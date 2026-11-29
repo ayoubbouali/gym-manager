@@ -72,6 +72,27 @@ import { cancelWithReason, notifyReceipt, openPaymentDialog, openRenewDialog, re
           @if (c.portalAccess.status !== 'NONE') {
             <button mat-stroked-button class="btn-outline-danger" (click)="revokePortal(c)"><lucide-icon name="ban" [size]="16" /> Révoquer</button>
           }
+          @if (c.portalAccess.device; as d) {
+            <div class="portal-device">
+              <lucide-icon name="smartphone" [size]="16" />
+              <span>Appareil : <strong>{{ d.label }}</strong></span>
+              <span class="muted small">depuis le {{ d.since | frDateTime }}, vu le {{ d.lastSeenAt | frDateTime }}</span>
+              <span class="muted small">·
+                {{ c.portalAccess.deviceChangesLeft ? '1 changement libre restant' : 'changement libre utilisé' }}</span>
+            </div>
+          }
+          @if (c.portalAccess.pendingDevice; as p) {
+            <div class="portal-device pending">
+              <span class="badge warn">Nouvel appareil refusé</span>
+              <span><strong>{{ p.label }}</strong></span>
+              <span class="muted small">tentative le {{ p.requestedAt | frDateTime }}</span>
+              <span class="grow"></span>
+              <button mat-flat-button (click)="approveDevice(c)" [disabled]="portalBusy()"
+                      matTooltip="L'adhérent pourra se connecter depuis cet appareil ; l'ancien est retiré et ses sessions sont fermées.">
+                <lucide-icon name="shield-check" [size]="16" /> Autoriser ce nouvel appareil
+              </button>
+            </div>
+          }
         </div>
         <div class="profile">
           <div class="photo-col">
@@ -491,6 +512,20 @@ export class MemberCardPage {
       this.reload();
     } catch (e) {
       tab?.close();
+      this.notify.error(e);
+    } finally {
+      this.portalBusy.set(false);
+    }
+  }
+
+  /** Approves the device the member was refused on; their open sessions close and one free change is back. */
+  async approveDevice(c: MemberCard): Promise<void> {
+    this.portalBusy.set(true);
+    try {
+      await this.api.post(`/members/${c.member.id}/portal-access/device-approval`);
+      this.notify.success("Nouvel appareil autorisé : l'adhérent peut s'y connecter.");
+      this.reload();
+    } catch (e) {
       this.notify.error(e);
     } finally {
       this.portalBusy.set(false);

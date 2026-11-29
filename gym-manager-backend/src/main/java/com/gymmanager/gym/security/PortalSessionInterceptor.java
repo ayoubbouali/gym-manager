@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * On each member area call: the access must still exist (a revoked access or a deleted member closes the session),
- * and only me, change-password and logout are open while the password chosen at first sign-in is pending.
+ * the session must be the account's only one (its token is replaced at each sign-in), and only me, change-password and logout are open while the password chosen at first sign-in is pending.
  */
 @Component
 public class PortalSessionInterceptor implements HandlerInterceptor {
@@ -35,14 +35,24 @@ public class PortalSessionInterceptor implements HandlerInterceptor {
         if (!(auth instanceof MemberAuthentication member)) return true;
         MemberAccount a = accounts.findByMemberId(member.getMemberId()).orElse(null);
         if (a == null) {
-            HttpSession s = req.getSession(false);
-            if (s != null) s.invalidate();
-            SecurityContextHolder.clearContext();
+            close(req);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Votre session a expiré, veuillez vous reconnecter.", null, "UNAUTHENTICATED");
+        }
+        // one session per member: a later sign-in, or the club approving a new device, replaced this one
+        if (a.getSessionToken() == null || !a.getSessionToken().equals(member.getSessionToken())) {
+            close(req);
+            throw new ApiException(HttpStatus.UNAUTHORIZED,
+                    "Vous avez été déconnecté : votre compte est maintenant utilisé sur un autre appareil.", null, "SESSION_REPLACED");
         }
         if (a.isMustChangePassword() && !OPEN_WHILE_PENDING.contains(req.getRequestURI())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Vous devez choisir votre mot de passe avant de continuer.", null, "MUST_CHANGE_PASSWORD");
         }
         return true;
+    }
+
+    private static void close(HttpServletRequest req) {
+        HttpSession s = req.getSession(false);
+        if (s != null) s.invalidate();
+        SecurityContextHolder.clearContext();
     }
 }

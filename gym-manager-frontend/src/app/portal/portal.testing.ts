@@ -17,6 +17,7 @@ export function portalMe(over: Partial<MemberView> = {}, me: Partial<PortalMe> =
     memberId: 7, code: 'A007', firstName: 'Sara', lastName: 'Bennani', phone: '0646913810', hasPhoto: false,
     mustChangePassword: false, clubName: 'Club Test', currency: 'DH', today: '2026-11-18', member,
     whatsappClub: 'https://wa.me/212522000000?text=x',
+    device: { label: 'iPhone · Safari', since: '2026-11-10T18:30:00', changesLeft: 1 },
     ...me,
   };
 }

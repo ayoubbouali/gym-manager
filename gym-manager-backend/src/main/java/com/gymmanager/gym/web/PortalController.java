@@ -17,12 +17,15 @@ import com.gymmanager.gym.service.Views.SubscriptionView;
 import com.gymmanager.gym.settings.ClubConfig;
 import com.gymmanager.gym.web.dto.Requests.ChangePasswordRequest;
 import com.gymmanager.gym.web.dto.Requests.PortalLoginRequest;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
@@ -32,9 +35,12 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Member area ("Espace adhérent"). Everything is read for the member of the session, never for an id sent by the
@@ -44,6 +50,9 @@ import java.util.List;
 @RequestMapping("/api/portal")
 @RequiredArgsConstructor
 public class PortalController {
+    static final String DEVICE_COOKIE = "GM_DEVICE";
+    private static final Pattern DEVICE_ID = Pattern.compile("[A-Za-z0-9_-]{43}");
+
     private final PortalAccountService accounts;
     private final SecurityContextRepository contextRepository;
     private final ClubStateService state;
@@ -57,7 +66,11 @@ public class PortalController {
      */
     public record PortalMe(Long memberId, String code, String firstName, String lastName, String phone, boolean hasPhoto,
                            boolean mustChangePassword, String clubName, String currency, LocalDate today,
-                           @JsonIgnoreProperties({"notes"}) MemberView member, String whatsappClub) {
+                           @JsonIgnoreProperties({"notes"}) MemberView member, String whatsappClub, MyDevice device) {
+    }
+
+    /** The member's registered device; {@code since}: club time. */
+    public record MyDevice(String label, LocalDateTime since, int changesLeft) {
     }
 
     /** A subscription period as the member sees it: none of the staff's bookkeeping (who, notes, cancel reasons). */
@@ -81,12 +94,21 @@ public class PortalController {
 
     @PostMapping("/login")
     public PortalMe login(@RequestBody PortalLoginRequest r, HttpServletRequest req, HttpServletResponse res) {
-        Long memberId = accounts.login(r.phone(), r.country(), r.password(), req.getRemoteAddr());
+        String deviceId = deviceId(req, res);
+        PortalAccountService.SignIn signIn = accounts.login(r.phone(), r.country(), r.password(), req.getRemoteAddr(),
+                deviceId, deviceLabel(req.getHeader(HttpHeaders.USER_AGENT)));
+        if (signIn.approvalRequired()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Votre compte est déjà enregistré sur un autre appareil et votre changement "
+                    + "d'appareil a été utilisé. Demandez à l'accueil du club d'autoriser celui-ci : votre demande lui a été transmise. "
+                    + "Sur le web, un appareil est un navigateur : changer de navigateur, effacer ses données ou utiliser la navigation "
+                    + "privée compte comme un nouvel appareil.", null, "DEVICE_APPROVAL_REQUIRED");
+        }
+        Long memberId = signIn.memberId();
         HttpSession old = req.getSession(false);
         if (old != null) old.invalidate();
         req.getSession(true); // new session id (protection against session fixation)
         SecurityContext ctx = SecurityContextHolder.createEmptyContext();
-        ctx.setAuthentication(new MemberAuthentication(memberId));
+        ctx.setAuthentication(new MemberAuthentication(memberId, signIn.sessionToken()));
         SecurityContextHolder.setContext(ctx);
         contextRepository.saveContext(ctx, req, res);
         return me(memberId);
@@ -169,8 +191,44 @@ public class PortalController {
         String pack = m.pack() == null ? "" : " « " + m.pack().name() + " »";
         String renewal = "Bonjour, je suis " + m.fullName() + " (adhérent " + m.code() + "). Je souhaite renouveler mon abonnement" + pack + ".";
         String whatsapp = cfg.clubPhone() == null || cfg.clubPhone().isBlank() ? null : Rules.whatsappLink(cfg.dialCode(), cfg.clubPhone(), renewal);
+        PortalAccountService.DeviceInfo device = accounts.access(memberId).device();
         return new PortalMe(m.id(), m.code(), m.firstName(), m.lastName(), m.phone(), m.hasPhoto(), a.isMustChangePassword(),
-                cfg.clubName(), cfg.currency(), st.today(), m, whatsapp);
+                cfg.clubName(), cfg.currency(), st.today(), m, whatsapp,
+                device == null ? null : new MyDevice(device.label(), device.since(), a.getDeviceChangesLeft()));
+    }
+
+    /** The browser's GM_DEVICE cookie, set when missing (or unreadable) so that it is known at its next sign-in. */
+    private static String deviceId(HttpServletRequest req, HttpServletResponse res) {
+        String id = req.getCookies() == null ? null : Arrays.stream(req.getCookies())
+                .filter(c -> DEVICE_COOKIE.equals(c.getName()) && c.getValue() != null && DEVICE_ID.matcher(c.getValue()).matches())
+                .map(Cookie::getValue).findFirst().orElse(null);
+        if (id != null) return id;
+        id = PortalAccountService.newDeviceId();
+        res.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(DEVICE_COOKIE, id).httpOnly(true).sameSite("Strict")
+                .secure(req.isSecure()).path("/api/portal").maxAge(Duration.ofDays(400)).build().toString());
+        return id;
+    }
+
+    /** A readable name for a device, e.g. "iPhone · Safari", from its User-Agent. */
+    static String deviceLabel(String userAgent) {
+        if (userAgent == null || userAgent.isBlank()) return "Appareil inconnu";
+        String ua = userAgent;
+        String device = ua.contains("iPhone") ? "iPhone"
+                : ua.contains("iPad") ? "iPad"
+                : ua.contains("Android") ? (ua.contains("Mobile") ? "Téléphone Android" : "Tablette Android")
+                : ua.contains("Windows") ? "PC Windows"
+                : ua.contains("Macintosh") || ua.contains("Mac OS X") ? "Mac"
+                : ua.contains("CrOS") ? "Chromebook"
+                : ua.contains("Linux") ? "PC Linux"
+                : "Appareil inconnu";
+        String browser = ua.contains("SamsungBrowser/") ? "Samsung Internet"
+                : ua.contains("Edg/") || ua.contains("EdgA/") || ua.contains("EdgiOS/") ? "Edge"
+                : ua.contains("OPR/") || ua.contains("Opera") ? "Opera"
+                : ua.contains("Firefox/") || ua.contains("FxiOS/") ? "Firefox"
+                : ua.contains("Chrome/") || ua.contains("CriOS/") ? "Chrome"
+                : ua.contains("Safari/") ? "Safari"
+                : null;
+        return browser == null ? device : device + " · " + browser;
     }
 
     private static ApiException sessionExpired() {

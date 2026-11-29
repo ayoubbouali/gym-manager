@@ -24,6 +24,10 @@ public class MemberAccount {
     private LocalDateTime tempCodeExpiresAt;
     private LocalDateTime createdAt;
     private LocalDateTime lastLoginAt;
+    /** Token of the only session allowed, the one opened by the latest sign-in; null closes every session. */
+    private String sessionToken;
+    /** Device changes the member may still make without the club's approval. */
+    private int deviceChangesLeft = 1;
 
     public void clearTempCode() {
         tempCodeHash = null;

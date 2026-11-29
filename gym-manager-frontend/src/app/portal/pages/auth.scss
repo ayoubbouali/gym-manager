@@ -22,3 +22,11 @@
   from { opacity: 0; transform: translateY(16px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
+.gm-portal {
+  .p-notice { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; font-size: 14px; color: var(--p-ink);
+    background: color-mix(in srgb, var(--p-soon) 14%, transparent); border: 1px solid color-mix(in srgb, var(--p-soon) 35%, transparent); }
+  .device-refused { text-align: center; }
+  .device-refused .lead { margin: 6px 0 12px; }
+  .device-icon { justify-self: center; display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 10px;
+    border-radius: 18px; color: #fff; background: var(--p-heat); }
+}

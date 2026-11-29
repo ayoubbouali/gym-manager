@@ -3,21 +3,31 @@ package com.gymmanager.gym.security;
 import com.gymmanager.gym.common.ApiException;
 import com.gymmanager.gym.domain.Member;
 import com.gymmanager.gym.domain.MemberAccount;
+import com.gymmanager.gym.domain.MemberDevice;
 import com.gymmanager.gym.repository.MemberAccountRepository;
+import com.gymmanager.gym.repository.MemberDeviceRepository;
 import com.gymmanager.gym.repository.MemberRepository;
 import com.gymmanager.gym.rules.Rules;
 import com.gymmanager.gym.settings.ClubConfig;
 import com.gymmanager.gym.settings.RegionalCatalog;
 import com.gymmanager.gym.settings.SettingsService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +38,8 @@ import java.util.stream.Collectors;
 /**
  * Member area accounts: the club creates an access from the member card and sends a temporary code by WhatsApp;
  * the member signs in with their phone (compared in E.164) and that code, then chooses a password.
+ * One session and one registered device per account: a sign-in from another device uses the account's free device
+ * change, then needs the club's approval.
  */
 @Service
 @Transactional
@@ -36,31 +48,59 @@ public class PortalAccountService {
 
     public enum AccessStatus { NONE, PENDING, ACTIVE }
 
-    /** {@code PENDING}: created, but the member has not chosen a password yet. {@code lastLoginAt}: club time. */
-    public record PortalAccess(AccessStatus status, LocalDateTime lastLoginAt) {
-        static final PortalAccess NONE = new PortalAccess(AccessStatus.NONE, null);
+    /**
+     * {@code PENDING}: created, but the member has not chosen a password yet. {@code pendingDevice}: a device refused
+     * at sign-in, awaiting the club's approval. Times are the club's.
+     */
+    public record PortalAccess(AccessStatus status, LocalDateTime lastLoginAt, DeviceInfo device, PendingDevice pendingDevice,
+                               Integer deviceChangesLeft) {
+        static final PortalAccess NONE = new PortalAccess(AccessStatus.NONE, null, null, null, null);
     }
+
+    /** The registered device: {@code since} it became the active one, {@code lastSeenAt} its latest sign-in. */
+    public record DeviceInfo(String label, LocalDateTime since, LocalDateTime lastSeenAt) {
+    }
+
+    public record PendingDevice(String label, LocalDateTime requestedAt) {
+    }
+
+    /** A successful sign-in, or a device refused ({@code sessionToken} null) and recorded for the club's approval. */
+    public record SignIn(Long memberId, String sessionToken) {
+        public boolean approvalRequired() {
+            return sessionToken == null;
+        }
+    }
+
+    /** Credentials that matched; {@code withCode}: the temporary code, to be promoted to the password. */
+    private record Match(MemberAccount account, boolean withCode) {
+    }
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     /** {@code whatsappLink}: message to the member with the temporary code, opened by the staff. */
     public record AccessCreated(PortalAccess portalAccess, String whatsappLink) {
     }
 
     private final MemberAccountRepository accounts;
+    private final MemberDeviceRepository devices;
     private final MemberRepository members;
     private final PasswordEncoder encoder;
     private final SettingsService settings;
     private final LoginThrottle throttle;
+    private final EntityManager em;
     private final Clock clock;
     /** Compared against when the phone is unknown, so that the answer takes as long as for a known one. */
     private final String dummyHash;
 
-    public PortalAccountService(MemberAccountRepository accounts, MemberRepository members, PasswordEncoder encoder,
-                                SettingsService settings, LoginThrottle throttle, Clock clock) {
+    public PortalAccountService(MemberAccountRepository accounts, MemberDeviceRepository devices, MemberRepository members,
+                                PasswordEncoder encoder, SettingsService settings, LoginThrottle throttle, EntityManager em, Clock clock) {
         this.accounts = accounts;
+        this.devices = devices;
         this.members = members;
         this.encoder = encoder;
         this.settings = settings;
         this.throttle = throttle;
+        this.em = em;
         this.clock = clock;
         this.dummyHash = encoder.encode(PasswordResetService.newTempPassword());
     }
@@ -71,8 +111,11 @@ public class PortalAccountService {
 
     // ---------------------------------------------------------------- sign-in
 
-    /** Returns the member id; failures are counted by {@link LoginThrottle} and always get the same answer. */
-    public Long login(String phone, String phoneCountry, String password, String ip) {
+    /**
+     * Checks the credentials, then the device rule. Failures are counted by {@link LoginThrottle} and always get the
+     * same answer; a refused device is not a failure. {@code deviceId}: the GM_DEVICE cookie value.
+     */
+    public SignIn login(String phone, String phoneCountry, String password, String ip, String deviceId, String deviceLabel) {
         if (phone == null || phone.isBlank() || password == null || password.isEmpty()) {
             throw ApiException.badRequest("Saisissez votre numéro de téléphone et votre mot de passe.");
         }
@@ -81,13 +124,24 @@ public class PortalAccountService {
         String canonical = RegionalCatalog.canonicalPhone(phone, RegionalCatalog.isCountry(phoneCountry) ? phoneCountry : country);
         String identifier = "member:" + (canonical != null ? canonical : phone.replaceAll("\\s", ""));
         LoginThrottle.Attempt attempt = throttle.acquire(identifier, ip);
-        Long memberId = canonical == null ? null : authenticate(canonical, password, country);
-        if (memberId == null) throw badCredentials();
+        Match match = canonical == null ? null : authenticate(canonical, password, country);
+        if (match == null) throw badCredentials();
         throttle.success(attempt);
-        return memberId;
+        MemberAccount a = lock(match.account());
+        LocalDateTime now = now();
+        if (!admitDevice(a, sha256(deviceId), deviceLabel, now)) return new SignIn(a.getMemberId(), null);
+        if (match.withCode()) {
+            a.setPasswordHash(a.getTempCodeHash());
+            a.setMustChangePassword(true);
+        }
+        // signing in with the current password cancels a code sent meanwhile
+        a.setTempCodeHash(null);
+        a.setLastLoginAt(now);
+        a.setSessionToken(newToken());
+        return new SignIn(a.getMemberId(), a.getSessionToken());
     }
 
-    private Long authenticate(String canonical, String password, String country) {
+    private Match authenticate(String canonical, String password, String country) {
         List<MemberAccount> candidates = withCanonicalPhone(country).entrySet().stream()
                 .filter(e -> canonical.equals(e.getValue())).map(Map.Entry::getKey).toList();
         if (candidates.isEmpty()) encoder.matches(password, dummyHash);
@@ -97,25 +151,86 @@ public class PortalAccountService {
             boolean expired = a.getTempCodeExpiresAt() != null && !now.isBefore(a.getTempCodeExpiresAt());
             if (a.getPasswordHash() != null && !(a.isMustChangePassword() && expired)
                     && encoder.matches(password, a.getPasswordHash())) {
-                // signing in with the current password cancels a code sent meanwhile
-                a.setTempCodeHash(null);
-                a.setLastLoginAt(now);
-                return a.getMemberId();
+                return new Match(a, false);
             }
             if (a.getTempCodeHash() == null || a.getTempCodeExpiresAt() == null) continue;
             if (expired) {
                 a.setTempCodeHash(null);
                 continue;
             }
-            if (encoder.matches(password, a.getTempCodeHash())) {
-                a.setPasswordHash(a.getTempCodeHash());
-                a.setTempCodeHash(null);
-                a.setMustChangePassword(true);
-                a.setLastLoginAt(now);
-                return a.getMemberId();
-            }
+            if (encoder.matches(password, a.getTempCodeHash())) return new Match(a, true);
         }
         return null;
+    }
+
+    /**
+     * The device rule: the first device becomes the active one; another one replaces it while a change is left
+     * (the former one is retired, coming back to it uses a change); otherwise it is recorded as the pending request,
+     * replacing any older one, and refused.
+     */
+    private boolean admitDevice(MemberAccount a, String hash, String label, LocalDateTime now) {
+        List<MemberDevice> known = devices.findByAccountId(a.getId());
+        MemberDevice self = known.stream().filter(d -> d.getDeviceHash().equals(hash)).findFirst().orElseGet(() -> {
+            MemberDevice d = new MemberDevice();
+            d.setAccountId(a.getId());
+            d.setDeviceHash(hash);
+            return d;
+        });
+        MemberDevice active = known.stream().filter(d -> d.getStatus() == MemberDevice.Status.ACTIVE).findFirst().orElse(null);
+        self.setLabel(label);
+        self.setLastSeenAt(now);
+        boolean admitted = true;
+        if (active == null) {
+            setStatus(self, MemberDevice.Status.ACTIVE, now);
+        } else if (active != self) {
+            if (a.getDeviceChangesLeft() > 0) {
+                setStatus(active, MemberDevice.Status.RETIRED, now);
+                // written first: the database allows a single ACTIVE device per account
+                em.flush();
+                setStatus(self, MemberDevice.Status.ACTIVE, now);
+                a.setDeviceChangesLeft(a.getDeviceChangesLeft() - 1);
+            } else {
+                known.stream().filter(d -> d != self && d.getStatus() == MemberDevice.Status.PENDING).forEach(devices::delete);
+                // written first: the database allows a single PENDING device per account
+                em.flush();
+                setStatus(self, MemberDevice.Status.PENDING, now);
+                admitted = false;
+            }
+        }
+        devices.save(self);
+        return admitted;
+    }
+
+    /**
+     * Locks the account row and reloads it, so that concurrent sign-ins and the club's approval apply the device rule
+     * one after the other, each on the state the previous one committed.
+     */
+    private MemberAccount lock(MemberAccount a) {
+        em.refresh(a, LockModeType.PESSIMISTIC_WRITE);
+        return a;
+    }
+
+    private static void setStatus(MemberDevice d, MemberDevice.Status status, LocalDateTime now) {
+        if (d.getStatus() == status) return;
+        d.setStatus(status);
+        d.setCreatedAt(now);
+    }
+
+    /** The club approves the pending device: it becomes the active one, a change is left again, open sessions close. */
+    public PortalAccess approveDevice(Long memberId) {
+        MemberAccount a = accounts.findByMemberId(memberId)
+                .map(this::lock).orElseThrow(() -> ApiException.notFound("Cet adhérent n'a pas d'accès à l'espace adhérent."));
+        List<MemberDevice> known = devices.findByAccountId(a.getId());
+        MemberDevice pending = known.stream().filter(d -> d.getStatus() == MemberDevice.Status.PENDING).findFirst()
+                .orElseThrow(() -> ApiException.conflict("Aucune demande de nouvel appareil n'est en attente."));
+        LocalDateTime now = now();
+        known.stream().filter(d -> d.getStatus() == MemberDevice.Status.ACTIVE).forEach(d -> setStatus(d, MemberDevice.Status.RETIRED, now));
+        // written first: the database allows a single ACTIVE device per account
+        em.flush();
+        setStatus(pending, MemberDevice.Status.ACTIVE, now);
+        a.setDeviceChangesLeft(1);
+        a.setSessionToken(null);
+        return access(a);
     }
 
     /** Every account with the E.164 form of its member's phone (null when unreadable). */
@@ -161,9 +276,17 @@ public class PortalAccountService {
 
     private PortalAccess access(MemberAccount a) {
         boolean active = a.getPasswordHash() != null && !a.isMustChangePassword();
-        LocalDateTime last = a.getLastLoginAt() == null ? null
-                : a.getLastLoginAt().atOffset(ZoneOffset.UTC).atZoneSameInstant(settings.config().timezone()).toLocalDateTime();
-        return new PortalAccess(active ? AccessStatus.ACTIVE : AccessStatus.PENDING, last);
+        List<MemberDevice> known = devices.findByAccountId(a.getId());
+        DeviceInfo device = known.stream().filter(d -> d.getStatus() == MemberDevice.Status.ACTIVE).findFirst()
+                .map(d -> new DeviceInfo(d.getLabel(), clubTime(d.getCreatedAt()), clubTime(d.getLastSeenAt()))).orElse(null);
+        PendingDevice pending = known.stream().filter(d -> d.getStatus() == MemberDevice.Status.PENDING).findFirst()
+                .map(d -> new PendingDevice(d.getLabel(), clubTime(d.getLastSeenAt()))).orElse(null);
+        return new PortalAccess(active ? AccessStatus.ACTIVE : AccessStatus.PENDING, clubTime(a.getLastLoginAt()), device, pending,
+                a.getDeviceChangesLeft());
+    }
+
+    private LocalDateTime clubTime(LocalDateTime utc) {
+        return utc == null ? null : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(settings.config().timezone()).toLocalDateTime();
     }
 
     /**
@@ -208,6 +331,27 @@ public class PortalAccountService {
     public void revoke(Long memberId) {
         if (!members.existsById(memberId)) throw ApiException.notFound("Adhérent introuvable.");
         accounts.findByMemberId(memberId).ifPresent(accounts::delete);
+    }
+
+    /** A new random device id, the value of the GM_DEVICE cookie. */
+    public static String newDeviceId() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String newToken() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private LocalDateTime now() {

@@ -5,6 +5,8 @@
 .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .photo-actions .p-error { margin-top: 10px; }
 .phone { margin: 0 0 4px; font-size: 20px; font-weight: 750; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.device-label { margin: 0 0 2px; font-size: 18px; font-weight: 700; }
+.device .changes { margin: 10px 0 6px; font-size: 14.5px; }
 .done { margin: 0 0 14px; color: var(--p-ok); font-weight: 600; }
 .p-card-head lucide-icon { color: var(--p-hot); }
 .settings { padding: 6px; display: grid; }

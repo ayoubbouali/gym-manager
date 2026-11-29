@@ -1,7 +1,7 @@
 import { importProvidersFrom, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LucideAngularModule } from 'lucide-angular';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_ICONS } from '../../core/icons';
 import { MemberView } from '../../core/models';
 import { PortalAuthService } from '../portal-auth.service';
@@ -38,6 +38,8 @@ describe('carte de membre', () => {
       ],
     });
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('porte le logo du club, l’état, le nom, le code et les dates', async () => {
     const { el } = await render();

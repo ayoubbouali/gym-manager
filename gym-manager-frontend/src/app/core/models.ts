@@ -194,8 +194,15 @@ export interface RegistrationView {
   activityStartsAt: string; activityLocation: string;
 }
 
-/** Member area access: PENDING until the member has chosen a password with the temporary code. */
-export interface PortalAccess { status: 'NONE' | 'PENDING' | 'ACTIVE'; lastLoginAt: string | null; }
+/** Member area access. `device`: the registered device; `pendingDevice`: a device refused at sign-in, awaiting approval. */
+export interface PortalAccess {
+  status: 'NONE' | 'PENDING' | 'ACTIVE';
+  lastLoginAt: string | null;
+  device: { label: string; since: string; lastSeenAt: string } | null;
+  pendingDevice: { label: string; requestedAt: string } | null;
+  /** Device changes the member may still make alone; null without an access. */
+  deviceChangesLeft: number | null;
+}
 
 export interface MemberCard {
   member: MemberView; activities: ActivityView[]; alertMessage: string | null; whatsappLink: string | null;

@@ -12,6 +12,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.ClassPathResource;
+import jakarta.servlet.http.Cookie;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -115,8 +117,23 @@ class PortalTest {
         return m.group(1);
     }
 
+    /** A device: the GM_DEVICE cookie of a browser (43 base64url characters, like the ones the server issues). */
+    static Cookie device(char c) {
+        return new Cookie("GM_DEVICE", String.valueOf(c).repeat(43));
+    }
+
+    /** The member's usual browser, used by every sign-in that does not name another one. */
+    static final Cookie PHONE = device('p');
+
     ResultActions portalLogin(String phone, String password) throws Exception {
-        return call(null, post("/api/portal/login"), Map.of("phone", phone, "password", password));
+        return portalLogin(phone, password, PHONE);
+    }
+
+    ResultActions portalLogin(String phone, String password, Cookie device) throws Exception {
+        MockHttpServletRequestBuilder b = post("/api/portal/login").header(HttpHeaders.USER_AGENT,
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
+        if (device != null) b.cookie(device);
+        return call(null, b, Map.of("phone", phone, "password", password));
     }
 
     MockHttpSession session(ResultActions r) {
@@ -125,7 +142,11 @@ class PortalTest {
 
     /** First sign-in with the code, then the password choice. */
     MockHttpSession memberWithPassword(String phone, long memberId, String password) throws Exception {
-        MockHttpSession s = session(portalLogin(phone, createAccess(memberId)).andExpect(status().isOk()));
+        return memberWithPassword(phone, memberId, password, PHONE);
+    }
+
+    MockHttpSession memberWithPassword(String phone, long memberId, String password, Cookie device) throws Exception {
+        MockHttpSession s = session(portalLogin(phone, createAccess(memberId), device).andExpect(status().isOk()));
         call(s, post("/api/portal/change-password"), Map.of("newPassword", password)).andExpect(status().isOk());
         return s;
     }
@@ -337,5 +358,170 @@ class PortalTest {
         call(admin, get("/api/members/" + id + "/photo"), null).andExpect(status().isOk());
         call(s, delete("/api/portal/photo"), null).andExpect(status().isOk()).andExpect(jsonPath("$.hasPhoto").value(false));
         call(s, get("/api/portal/photo"), null).andExpect(status().isNotFound());
+    }
+
+    // ------------------------------------------------------------------ one session, one device
+
+    @Test
+    @DisplayName("Deuxième connexion : la première session reçoit 401 SESSION_REPLACED et est invalidée")
+    void secondSignInReplacesSession() throws Exception {
+        MockHttpSession first = memberWithPassword("0646913810", memberId(memberCode("0646913810")), "Adherent2026");
+        call(first, get("/api/portal/me"), null).andExpect(status().isOk());
+        MockHttpSession second = session(portalLogin("0646913810", "Adherent2026").andExpect(status().isOk()));
+        call(first, get("/api/portal/me"), null).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_REPLACED"))
+                .andExpect(jsonPath("$.message").value("Vous avez été déconnecté : votre compte est maintenant utilisé sur un autre appareil."));
+        assertThat(first.isInvalid()).isTrue();
+        call(second, get("/api/portal/me"), null).andExpect(status().isOk());
+
+        // same rule when the second sign-in comes from another device (the free change)
+        MockHttpSession third = session(portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk()));
+        call(second, get("/api/portal/subscriptions"), null).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_REPLACED"));
+        call(third, get("/api/portal/subscriptions"), null).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Premier appareil : posé en cookie s'il manque, il devient l'appareil actif avec 1 changement restant")
+    void firstDevice() throws Exception {
+        String code = memberCode("0646913810");
+        long id = memberId(code);
+        String temp = createAccess(id);
+        var login = portalLogin("0646913810", temp, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.device.label").value("iPhone · Safari"))
+                .andExpect(jsonPath("$.device.since").isNotEmpty())
+                .andExpect(jsonPath("$.device.changesLeft").value(1)).andReturn().getResponse();
+        String setCookie = login.getHeaders(HttpHeaders.SET_COOKIE).stream().filter(h -> h.startsWith("GM_DEVICE=")).findFirst().orElseThrow();
+        assertThat(setCookie).contains("HttpOnly").contains("SameSite=Strict").contains("Path=/api/portal").contains("Max-Age=34560000");
+        String value = setCookie.substring("GM_DEVICE=".length(), setCookie.indexOf(';'));
+        assertThat(value).matches("[A-Za-z0-9_-]{43}");
+        assertThat(jdbc.queryForObject("SELECT device_hash FROM member_devices", String.class)).hasSize(64).isNotEqualTo(value);
+
+        call(admin, get("/api/members/by-code/" + code), null)
+                .andExpect(jsonPath("$.portalAccess.device.label").value("iPhone · Safari"))
+                .andExpect(jsonPath("$.portalAccess.device.lastSeenAt").isNotEmpty())
+                .andExpect(jsonPath("$.portalAccess.pendingDevice").isEmpty())
+                .andExpect(jsonPath("$.portalAccess.deviceChangesLeft").value(1));
+        // the cookie it received identifies it: no change is used
+        MockHttpSession s = session(portalLogin("0646913810", temp, new Cookie("GM_DEVICE", value)).andExpect(status().isOk()));
+        call(s, post("/api/portal/change-password"), Map.of("newPassword", "Adherent2026")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.device.changesLeft").value(1));
+    }
+
+    @Test
+    @DisplayName("Changement libre : un autre appareil devient l'appareil actif, il reste 0 changement")
+    void freeChange() throws Exception {
+        String code = memberCode("0646913810");
+        memberWithPassword("0646913810", memberId(code), "Adherent2026");
+        portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk())
+                .andExpect(jsonPath("$.device.changesLeft").value(0));
+        call(admin, get("/api/members/by-code/" + code), null).andExpect(jsonPath("$.portalAccess.deviceChangesLeft").value(0));
+        assertThat(jdbc.queryForList("SELECT status FROM member_devices ORDER BY id", String.class)).containsExactly("RETIRED", "ACTIVE");
+        // the active device signs in as usual
+        portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Troisième appareil : 403 DEVICE_APPROVAL_REQUIRED sans session, demande visible sur la fiche ; l'ancien appareil est traité de même")
+    void thirdDeviceRefused() throws Exception {
+        String code = memberCode("0646913810");
+        MockHttpSession s = memberWithPassword("0646913810", memberId(code), "Adherent2026");
+        MockHttpSession tablet = session(portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk()));
+        var refused = portalLogin("0646913810", "Adherent2026", device('x')).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("DEVICE_APPROVAL_REQUIRED"));
+        assertThat(refused.andReturn().getRequest().getSession(false)).satisfiesAnyOf(
+                x -> assertThat(x).isNull(), x -> assertThat(x.getAttributeNames().hasMoreElements()).isFalse());
+        // the active device keeps its session
+        call(tablet, get("/api/portal/me"), null).andExpect(status().isOk());
+        call(admin, get("/api/members/by-code/" + code), null)
+                .andExpect(jsonPath("$.portalAccess.pendingDevice.label").value("iPhone · Safari"))
+                .andExpect(jsonPath("$.portalAccess.pendingDevice.requestedAt").isNotEmpty());
+
+        // the former device was retired: it is another device too, and its request replaces the older one
+        portalLogin("0646913810", "Adherent2026", PHONE).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("DEVICE_APPROVAL_REQUIRED"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member_devices WHERE status = 'PENDING'", Long.class)).isOne();
+        call(s, get("/api/portal/me"), null).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Autorisation du club : appareil actif, 1 changement, sessions fermées ; l'adhérent se connecte depuis cet appareil")
+    void approval() throws Exception {
+        String code = memberCode("0646913810");
+        long id = memberId(code);
+        memberWithPassword("0646913810", id, "Adherent2026");
+        MockHttpSession tablet = session(portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk()));
+        call(admin, post("/api/members/" + id + "/portal-access/device-approval"), null).andExpect(status().isConflict());
+        portalLogin("0646913810", "Adherent2026", device('x')).andExpect(status().isForbidden());
+
+        call(admin, post("/api/members/" + id + "/portal-access/device-approval"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendingDevice").isEmpty())
+                .andExpect(jsonPath("$.device.label").value("iPhone · Safari"))
+                .andExpect(jsonPath("$.deviceChangesLeft").value(1));
+        call(tablet, get("/api/portal/me"), null).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_REPLACED"));
+        portalLogin("0646913810", "Adherent2026", device('x')).andExpect(status().isOk()).andExpect(jsonPath("$.device.changesLeft").value(1));
+
+        // a member has no say in it
+        MockHttpSession member = session(portalLogin("0646913810", "Adherent2026", device('x')));
+        call(member, post("/api/members/" + id + "/portal-access/device-approval"), null).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Navigateur neuf refusé : le cookie GM_DEVICE posé sur le 403 est celui que le club autorise, puis la connexion passe")
+    void freshBrowserApprovedByCookie() throws Exception {
+        long id = memberId(memberCode("0646913810"));
+        memberWithPassword("0646913810", id, "Adherent2026");
+        portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk());
+
+        var refused = portalLogin("0646913810", "Adherent2026", null).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("DEVICE_APPROVAL_REQUIRED")).andReturn().getResponse();
+        String setCookie = refused.getHeaders(HttpHeaders.SET_COOKIE).stream().filter(h -> h.startsWith("GM_DEVICE=")).findFirst().orElseThrow();
+        Cookie issued = new Cookie("GM_DEVICE", setCookie.substring("GM_DEVICE=".length(), setCookie.indexOf(';')));
+
+        call(admin, post("/api/members/" + id + "/portal-access/device-approval"), null).andExpect(status().isOk());
+        portalLogin("0646913810", "Adherent2026", issued).andExpect(status().isOk()).andExpect(jsonPath("$.device.changesLeft").value(1));
+    }
+
+    @Test
+    @DisplayName("Mauvais mot de passe sur un nouvel appareil : 401 générique, aucune demande créée, l'échec compte ; un refus d'appareil ne compte pas")
+    void wrongPasswordOnNewDevice() throws Exception {
+        memberWithPassword("0646913810", memberId(memberCode("0646913810")), "Adherent2026");
+        portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk());
+        for (int i = 0; i < 5; i++) {
+            portalLogin("0646913810", "Mauvais" + i, device('x')).andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member_devices WHERE status = 'PENDING'", Long.class)).isZero();
+        portalLogin("0646913810", "Adherent2026", device('x')).andExpect(status().isTooManyRequests());
+
+        clock.advance(Duration.ofMinutes(16));
+        for (int i = 0; i < 6; i++) {
+            portalLogin("0646913810", "Adherent2026", device('x')).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("DEVICE_APPROVAL_REQUIRED"));
+        }
+    }
+
+    @Test
+    @DisplayName("Renvoyer un code ne touche ni à l'appareil ni au compteur ; la révocation efface les appareils")
+    void resendAndRevoke() throws Exception {
+        String code = memberCode("0646913810");
+        long id = memberId(code);
+        memberWithPassword("0646913810", id, "Adherent2026");
+        portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk());
+        createAccess(id);
+        call(admin, get("/api/members/by-code/" + code), null).andExpect(jsonPath("$.portalAccess.deviceChangesLeft").value(0))
+                .andExpect(jsonPath("$.portalAccess.device").isNotEmpty());
+        call(admin, delete("/api/members/" + id + "/portal-access"), null).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member_devices", Long.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("Libellé lisible de l'appareil tiré du User-Agent")
+    void deviceLabels() throws Exception {
+        long id = memberId(memberCode("0646913810"));
+        String temp = createAccess(id);
+        call(null, post("/api/portal/login").cookie(device('a')).header(HttpHeaders.USER_AGENT,
+                        "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"),
+                Map.of("phone", "0646913810", "password", temp)).andExpect(jsonPath("$.device.label").value("Téléphone Android · Chrome"));
     }
 }

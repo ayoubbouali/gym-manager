@@ -70,6 +70,12 @@ public class MemberController {
         return portal.createAccess(id, ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString());
     }
 
+    /** Approves the device the member was refused on: it becomes their device and their open sessions close. */
+    @PostMapping("/{id}/portal-access/device-approval")
+    public PortalAccess approvePortalDevice(@PathVariable Long id) {
+        return portal.approveDevice(id);
+    }
+
     @DeleteMapping("/{id}/portal-access")
     public ResponseEntity<Void> revokePortalAccess(@PathVariable Long id) {
         portal.revoke(id);

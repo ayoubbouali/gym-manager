@@ -6,6 +6,7 @@ import com.gymmanager.gym.common.FileStorage;
 import com.gymmanager.gym.domain.MemberAccount;
 import com.gymmanager.gym.rules.Rules;
 import com.gymmanager.gym.security.MemberAuthentication;
+import com.gymmanager.gym.security.MemberQrService;
 import com.gymmanager.gym.security.PortalAccountService;
 import com.gymmanager.gym.service.ClubState;
 import com.gymmanager.gym.service.ClubStateService;
@@ -59,6 +60,7 @@ public class PortalController {
     private final MemberService members;
     private final PdfService pdf;
     private final FileStorage files;
+    private final MemberQrService qr;
 
     /**
      * {@code member}: the same computed view as the staff's member card, without the staff's notes.
@@ -87,6 +89,10 @@ public class PortalController {
         static MyPayment of(PaymentView p) {
             return new MyPayment(p.id(), p.receiptNumber(), p.amount(), p.methodLabel(), p.paidOn(), p.cancelled());
         }
+    }
+
+    /** QR code of the member card; {@code renewIn}: ms before the card asks for the next one, {@code validFor}: ms before it is refused. */
+    public record MyQr(String token, long renewIn, long validFor) {
     }
 
     public record MyActivity(Long id, String name, LocalDateTime startsAt, String location, boolean past) {
@@ -125,6 +131,15 @@ public class PortalController {
     @GetMapping("/me")
     public PortalMe me() {
         return me(memberId());
+    }
+
+    /** A fresh token for the QR code, bound to this session: the club's scan opens the card while it is the member's current one. */
+    @GetMapping("/qr")
+    public MyQr qr() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!(auth instanceof MemberAuthentication member)) throw sessionExpired();
+        MemberQrService.Issued issued = qr.issue(member.getMemberId(), member.getSessionToken());
+        return new MyQr(issued.token(), issued.renewIn(), issued.validFor());
     }
 
     @PostMapping("/change-password")

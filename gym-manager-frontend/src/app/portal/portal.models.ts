@@ -27,6 +27,13 @@ export interface MyDevice {
   changesLeft: number;
 }
 
+/** Token of the member card's QR code; `renewIn`: ms until the server's period ends, `validFor`: ms until the token is refused. */
+export interface PortalQr {
+  token: string;
+  renewIn: number;
+  validFor: number;
+}
+
 /** A payment of the member; the staff's bookkeeping (who, notes, cancel reasons) is not sent. */
 export interface MyPayment {
   id: number;

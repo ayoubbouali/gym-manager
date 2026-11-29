@@ -204,6 +204,11 @@ export interface PortalAccess {
   deviceChangesLeft: number | null;
 }
 
+/** The member behind a QR code scanned at the desk. */
+export interface ScannedMember {
+  code: string;
+}
+
 export interface MemberCard {
   member: MemberView; activities: ActivityView[]; alertMessage: string | null; whatsappLink: string | null;
   subscriptions: SubscriptionView[]; renewalStart: string; portalAccess: PortalAccess;

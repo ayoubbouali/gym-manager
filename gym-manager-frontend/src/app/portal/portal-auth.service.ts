@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { PhoneCountry } from '../core/models';
-import { MyActivity, MySubscription, PortalMe } from './portal.models';
+import { MyActivity, MySubscription, PortalMe, PortalQr } from './portal.models';
 import { formatAmount } from '../core/format';
 import { SiteData, SiteDataService } from '../site/site-data';
 
@@ -73,6 +73,8 @@ export class PortalAuthService {
 
   subscriptions = () => this.api.get<MySubscription[]>('/portal/subscriptions');
   activities = () => this.api.get<MyActivity[]>('/portal/activities');
+  /** A fresh token for the card's QR code, bound to this session. */
+  qr = () => this.api.get<PortalQr>('/portal/qr');
 
   async uploadPhoto(file: File): Promise<void> {
     this.me.set(await this.api.upload<PortalMe>('/portal/photo', file));

@@ -2,6 +2,7 @@ package com.gymmanager.gym.web;
 
 import com.gymmanager.gym.common.ApiException;
 import com.gymmanager.gym.common.FileStorage;
+import com.gymmanager.gym.security.MemberQrService;
 import com.gymmanager.gym.security.PortalAccountService;
 import com.gymmanager.gym.security.PortalAccountService.AccessCreated;
 import com.gymmanager.gym.security.PortalAccountService.PortalAccess;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -36,6 +38,7 @@ public class MemberController {
     private final PaymentService payments;
     private final FileStorage files;
     private final PortalAccountService portal;
+    private final MemberQrService qr;
 
     @GetMapping
     public List<MemberView> list() {
@@ -62,6 +65,16 @@ public class MemberController {
                 showWhatsapp ? alert.message() : null, showWhatsapp ? alert.link() : null,
                 periods, periods.isEmpty() ? st.today() : com.gymmanager.gym.rules.Rules.renewalStart(periods.getFirst().endDate(), st.today()),
                 portal.access(m.id()));
+    }
+
+    public record ScannedMember(String code) {
+    }
+
+    /** The member behind a scanned QR code; 410 once it is no longer the one on the member's screen. */
+    @GetMapping("/scan/{token}")
+    public ScannedMember scan(@PathVariable String token) {
+        return qr.verify(token).map(ScannedMember::new).orElseThrow(() -> new ApiException(HttpStatus.GONE,
+                "QR code expiré : demandez à l'adhérent de le présenter à nouveau.", null, "QR_EXPIRED"));
     }
 
     /** Creates the member area access, or sends a new temporary code; the WhatsApp link carries it to the member. */

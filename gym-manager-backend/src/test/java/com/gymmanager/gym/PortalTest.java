@@ -24,10 +24,12 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.net.URLDecoder;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -523,5 +525,123 @@ class PortalTest {
         call(null, post("/api/portal/login").cookie(device('a')).header(HttpHeaders.USER_AGENT,
                         "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"),
                 Map.of("phone", "0646913810", "password", temp)).andExpect(jsonPath("$.device.label").value("Téléphone Android · Chrome"));
+    }
+
+    // ------------------------------------------------------------------ dynamic QR code
+
+    String qrToken(MockHttpSession member) throws Exception {
+        return read(call(member, get("/api/portal/qr"), null).andExpect(status().isOk()), "$.token");
+    }
+
+    ResultActions scan(MockHttpSession staff, String token) throws Exception {
+        return call(staff, get("/api/members/scan/" + token), null);
+    }
+
+    ResultActions expired(ResultActions r) throws Exception {
+        return r.andExpect(status().isGone()).andExpect(jsonPath("$.code").value("QR_EXPIRED"))
+                .andExpect(jsonPath("$.message").value("QR code expiré : demandez à l'adhérent de le présenter à nouveau."));
+    }
+
+    MockHttpSession staffWith(String username, String... permissions) throws Exception {
+        long role = ((Number) read(call(admin, post("/api/roles"), Map.of("name", "Rôle " + username, "permissions", List.of(permissions)))
+                .andExpect(status().isOk()), "$.id")).longValue();
+        call(admin, post("/api/users"), Map.of("username", username, "password", "Temp2026xx", "roleId", role)).andExpect(status().isOk());
+        MockHttpSession s = (MockHttpSession) call(null, post("/api/auth/login"), Map.of("username", username, "password", "Temp2026xx"))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession();
+        call(s, post("/api/auth/change-password"), Map.of("currentPassword", "Temp2026xx", "newPassword", "Perm2026xx")).andExpect(status().isOk());
+        return s;
+    }
+
+    @Test
+    @DisplayName("QR valide : le scan renvoie le code de l'adhérent, aussi pour un rôle qui n'a que la fiche adhérent")
+    void qrValid() throws Exception {
+        String code = memberCode("0646913810");
+        MockHttpSession s = memberWithPassword("0646913810", memberId(code), "Adherent2026");
+        String token = qrToken(s);
+        assertThat(token).matches("[A-Za-z0-9_-]+").hasSizeLessThanOrEqualTo(43);
+        scan(admin, token).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
+        scan(staffWith("lecteur", "MEMBER_CARD"), token).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Test
+    @DisplayName("QR scanné tard : la période précédente est acceptée, au-delà (capture d'écran) 410 QR code expiré")
+    void qrLateAndScreenshot() throws Exception {
+        String code = memberCode("0646913810");
+        MockHttpSession s = memberWithPassword("0646913810", memberId(code), "Adherent2026");
+        clock.advance(Duration.ofMillis(4_900));
+        String token = qrToken(s);
+        clock.advance(Duration.ofSeconds(5));
+        scan(admin, token).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
+        assertThat(qrToken(s)).isNotEqualTo(token);
+        clock.advance(Duration.ofSeconds(5));
+        expired(scan(admin, token));
+        clock.advance(Duration.ofSeconds(5));
+        expired(scan(admin, token));
+    }
+
+    @Test
+    @DisplayName("QR émis en fin de période : renewIn jusqu'à la fin de la période, validFor jusqu'à la fin de la suivante ; accepté jusque-là, refusé après")
+    void qrTiming() throws Exception {
+        String code = memberCode("0646913810");
+        MockHttpSession s = memberWithPassword("0646913810", memberId(code), "Adherent2026");
+        call(s, get("/api/portal/qr"), null).andExpect(jsonPath("$.renewIn").value(5000)).andExpect(jsonPath("$.validFor").value(10000));
+        clock.advance(Duration.ofMillis(4_900));
+        ResultActions r = call(s, get("/api/portal/qr"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.renewIn").value(100)).andExpect(jsonPath("$.validFor").value(5100));
+        String token = read(r, "$.token");
+        clock.advance(Duration.ofMillis(5_099));
+        scan(admin, token).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
+        clock.advance(Duration.ofMillis(1));
+        expired(scan(admin, token));
+    }
+
+    @Test
+    @DisplayName("QR falsifié : signature modifiée, autre adhérent ou jeton illisible → 410")
+    void qrForged() throws Exception {
+        long id = memberId(memberCode("0646913810"));
+        MockHttpSession s = memberWithPassword("0646913810", id, "Adherent2026");
+        String token = qrToken(s);
+        byte[] raw = Base64.getUrlDecoder().decode(token);
+        byte[] signature = raw.clone();
+        signature[raw.length - 1] ^= 1;
+        expired(scan(admin, Base64.getUrlEncoder().withoutPadding().encodeToString(signature)));
+        byte[] other = raw.clone();
+        ByteBuffer.wrap(other).putLong(memberId(memberCode("0623756669")));
+        expired(scan(admin, Base64.getUrlEncoder().withoutPadding().encodeToString(other)));
+        expired(scan(admin, "pas-un-jeton"));
+        expired(scan(admin, token.substring(1)));
+        scan(admin, token).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("QR émis avant une connexion sur un autre appareil → 410")
+    void qrSessionReplaced() throws Exception {
+        MockHttpSession s = memberWithPassword("0646913810", memberId(memberCode("0646913810")), "Adherent2026");
+        String token = qrToken(s);
+        MockHttpSession other = session(portalLogin("0646913810", "Adherent2026", device('t')).andExpect(status().isOk()));
+        expired(scan(admin, token));
+        call(s, get("/api/portal/qr"), null).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_REPLACED"));
+        scan(admin, qrToken(other)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("QR d'un adhérent dont l'accès est révoqué → 410")
+    void qrRevoked() throws Exception {
+        long id = memberId(memberCode("0646913810"));
+        MockHttpSession s = memberWithPassword("0646913810", id, "Adherent2026");
+        String token = qrToken(s);
+        call(admin, delete("/api/members/" + id + "/portal-access"), null).andExpect(status().isNoContent());
+        expired(scan(admin, token));
+    }
+
+    @Test
+    @DisplayName("Scan réservé au personnel ayant MEMBERS ou MEMBER_CARD : 403 sinon ; le QR est réservé à l'adhérent")
+    void qrPermissions() throws Exception {
+        MockHttpSession s = memberWithPassword("0646913810", memberId(memberCode("0646913810")), "Adherent2026");
+        String token = qrToken(s);
+        scan(staffWith("intendant", "CHARGES"), token).andExpect(status().isForbidden());
+        scan(s, token).andExpect(status().isForbidden());
+        scan(null, token).andExpect(status().isUnauthorized());
+        call(admin, get("/api/portal/qr"), null).andExpect(status().isForbidden());
     }
 }

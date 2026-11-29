@@ -5,12 +5,10 @@ import { Shell } from './layout/shell';
 export const routes: Routes = [
   // The public site is the home page of a visitor; signed-in users get the dashboard there instead.
   { path: '', pathMatch: 'full', canMatch: [visitorGuard], loadComponent: () => import('./site/site-page').then((m) => m.SitePage), title: 'Notre club' },
-  { path: 'club', redirectTo: '' },
-  { path: 'club2', loadComponent: () => import('./site/variants/club2/club2').then((m) => m.Club2Page), title: 'Notre club' },
-  { path: 'club3', loadComponent: () => import('./site/variants/club3/club3').then((m) => m.Club3Page), title: 'Notre club' },
-  { path: 'club4', loadComponent: () => import('./site/variants/club4/club4').then((m) => m.Club4Page), title: 'Notre club' },
-  { path: 'club5', loadComponent: () => import('./site/variants/club5/club5').then((m) => m.Club5Page), title: 'Notre club' },
-  { path: 'connexion', loadComponent: () => import('./pages/auth/login').then((m) => m.LoginPage), title: 'Connexion' },
+  // Member sign-in, linked from the public site; the staff one is only reached by typing /gestion.
+  { path: 'connexion', loadComponent: () => import('./portal/pages/login').then((m) => m.PortalLoginPage), title: 'Espace adhérent' },
+  { path: 'gestion', loadComponent: () => import('./pages/auth/login').then((m) => m.LoginPage), title: 'Connexion' },
+  { path: 'espace', loadChildren: () => import('./portal/portal.routes').then((m) => m.PORTAL_ROUTES) },
   { path: 'mot-de-passe-oublie', loadComponent: () => import('./pages/auth/forgot-password').then((m) => m.ForgotPasswordPage), title: 'Mot de passe oublié' },
   { path: 'mot-de-passe', canActivate: [passwordGuard], loadComponent: () => import('./pages/auth/change-password').then((m) => m.ChangePasswordPage), title: 'Changer le mot de passe' },
   {
@@ -21,6 +19,8 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.DashboardPage), data: { title: 'Tableau de bord' } },
       { path: 'adherents', canActivate: [can('MEMBERS')], loadComponent: () => import('./pages/members/members-page').then((m) => m.MembersPage), data: { title: 'Adhérents' } },
       { path: 'fiche', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/member-card-page').then((m) => m.MemberCardPage), data: { title: 'Fiche adhérent' } },
+      { path: 'scanner', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/scanner-page').then((m) => m.ScannerPage), data: { title: 'Scanner' } },
+      { path: 'scan/:token', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/scan-page').then((m) => m.ScanPage), data: { title: 'Scan de carte' } },
       { path: 'fiche/:code', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/member-card-page').then((m) => m.MemberCardPage), data: { title: 'Fiche adhérent' } },
       { path: 'packs', canActivate: [can('PACKS')], loadComponent: () => import('./pages/packs/packs-page').then((m) => m.PacksPage), data: { title: "Packs d'abonnement" } },
       { path: 'remises', canActivate: [can('DISCOUNTS')], loadComponent: () => import('./pages/referentials/discounts-durations-page').then((m) => m.DiscountsDurationsPage), data: { title: 'Remises & durées' } },

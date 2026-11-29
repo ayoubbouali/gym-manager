@@ -44,3 +44,9 @@ databaseChangeLog:
   - include:
       file: sql/V15__staff_photo.sql
       relativeToChangelogFile: true
+  - include:
+      file: sql/V16__member_accounts.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/V17__member_devices.sql
+      relativeToChangelogFile: true

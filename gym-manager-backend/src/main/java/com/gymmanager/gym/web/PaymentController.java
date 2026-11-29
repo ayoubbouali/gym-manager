@@ -69,6 +69,10 @@ public class PaymentController {
         ClubState st = state.load();
         PaymentView p = st.payments().stream().filter(x -> x.id().equals(id)).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Paiement introuvable."));
+        return receiptResponse(st, p, pdf, download);
+    }
+
+    static ResponseEntity<byte[]> receiptResponse(ClubState st, PaymentView p, PdfService pdf, boolean download) {
         SubscriptionView period = st.subscriptions().stream().filter(s -> s.id().equals(p.subscriptionId())).findFirst().orElseThrow();
         var data = new PdfService.ReceiptData(p, st.member(p.memberId()).orElseThrow(), period, PdfService.paidUpTo(period.payments(), p));
         return pdfResponse(pdf.receipt(data, st.cfg()), "recu-" + p.receiptNumber() + ".pdf", download);

@@ -172,6 +172,21 @@ public final class RegionalCatalog {
         return country.equals(clubCountry) ? national(n) : PHONES.format(n, PhoneNumberFormat.E164);
     }
 
+    /**
+     * E.164 form of a number, a national one being read in {@code country}; null when it cannot be read. No validity
+     * check: it only compares numbers typed or stored in different formats ("06 12 34 56 78", "+212612345678").
+     */
+    public static String canonicalPhone(String raw, String country) {
+        String v = raw == null ? "" : raw.replaceAll("[\\s.\\-()/]", "");
+        if (v.startsWith("00")) v = "+" + v.substring(2);
+        if (!v.matches("\\+?\\d{4,20}")) return null;
+        try {
+            return PHONES.format(PHONES.parse(v, country), PhoneNumberFormat.E164);
+        } catch (NumberParseException e) {
+            return null;
+        }
+    }
+
     private static PhoneNumber parsePhone(String raw, String country) {
         String v = raw == null ? "" : raw.replaceAll("[\\s.\\-()/]", "");
         // libphonenumber would turn letters into digits (vanity numbers)

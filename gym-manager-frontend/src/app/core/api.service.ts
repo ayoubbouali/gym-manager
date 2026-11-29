@@ -66,6 +66,7 @@ export class ApiService {
 
   members = () => this.get<M.MemberView[]>('/members');
   memberCard = (code: string) => this.get<M.MemberCard>(`/members/by-code/${encodeURIComponent(code)}`);
+  scanMember = (token: string) => this.get<M.ScannedMember>(`/members/scan/${encodeURIComponent(token)}`);
   noteReminders = () => this.get<M.NoteReminder[]>('/members/note-reminders');
   treatNoteReminders = (actions: { memberId: number; action: M.NoteReminderChoice }[]) => this.post<void>('/members/note-reminders', actions);
   memberNotes = (id: Id, notes: string) => this.patch<M.MemberView>(`/members/${id}/notes`, { notes });

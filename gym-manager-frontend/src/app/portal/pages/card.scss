@@ -1,0 +1,143 @@
+:host { display: grid; gap: 18px; justify-items: center; }
+header { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0; }
+
+/* The card stays dark in both themes, like a premium payment card. */
+.pass {
+  position: relative; width: min(100%, 460px); aspect-ratio: 1.586; padding: 0; border: 0; background: none;
+  cursor: pointer; perspective: 1200px; border-radius: 26px; -webkit-tap-highlight-color: transparent;
+  --rx: 0deg; --ry: 0deg; --gx: 30%; --gy: 20%;
+}
+.tilt {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 0.25s ease-out;
+}
+.pass:not(:hover) .tilt { transition-duration: 0.7s; }
+
+.face {
+  position: absolute; inset: 0; border-radius: 26px; overflow: hidden; backface-visibility: hidden;
+  -webkit-backface-visibility: hidden; transition: transform 0.85s var(--p-ease); text-align: left; color: #f6f3ef;
+  background:
+    radial-gradient(140% 100% at 0% 0%, #2a1714 0%, transparent 55%),
+    linear-gradient(150deg, #17161c 0%, #0b0b0f 55%, #121016 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 30px 60px -22px rgba(255, 59, 47, 0.55), 0 12px 30px -12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.glow {
+  position: absolute; width: 75%; aspect-ratio: 1; right: -28%; top: -45%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 106, 38, 0.55) 0%, rgba(255, 59, 47, 0.25) 40%, transparent 70%);
+  filter: blur(10px);
+}
+.front::after {
+  /* thin gradient rule along the bottom edge */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--p-heat);
+}
+.watermark {
+  position: absolute; right: -6%; bottom: -14%; width: 62%; opacity: 0.07; filter: grayscale(1) brightness(2.2);
+  transform: rotate(-12deg); pointer-events: none;
+}
+.sheen {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+  background: radial-gradient(60% 70% at var(--gx) var(--gy), rgba(255, 255, 255, 0.45), transparent 60%),
+    linear-gradient(115deg, transparent 30%, rgba(255, 180, 120, 0.22) 45%, rgba(140, 200, 255, 0.18) 55%, transparent 70%);
+  background-size: 100% 100%, 250% 100%;
+  animation: sheen 6s ease-in-out infinite;
+}
+
+.front {
+  display: flex; flex-direction: column; justify-content: space-between; padding: 16px 20px 18px;
+}
+.top, .who, .bottom { position: relative; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.logo { height: 38px; width: auto; max-width: 46%; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(255, 59, 47, 0.35)); }
+.state {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px;
+  font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; color: var(--tone); border: 1px solid currentColor;
+  background: color-mix(in srgb, var(--tone) 14%, transparent); backdrop-filter: blur(6px);
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+}
+.tone-ok { --tone: #3ee07f; }
+.tone-soon { --tone: #ffb020; }
+.tone-ko { --tone: #ff5a4f; }
+.tone-none { --tone: #a1a1aa; }
+
+.who { display: flex; align-items: center; gap: 16px; margin: 6px 0; }
+.photo {
+  width: clamp(80px, 22vw, 96px); height: clamp(80px, 22vw, 96px); border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  border: 3px solid #0b0b0f; box-shadow: 0 0 0 3px #ff6a26, 0 0 0 6px rgba(255, 106, 38, 0.18), 0 12px 28px -8px rgba(255, 59, 47, 0.8);
+}
+.initials { display: grid; place-items: center; font-weight: 800; font-size: 30px; color: #fff; background: var(--p-heat); }
+.id { min-width: 0; display: grid; }
+.id small { font-size: 10.5px; font-weight: 650; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(246, 243, 239, 0.55); }
+.name {
+  font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.code {
+  font-size: 14px; font-weight: 700; letter-spacing: 0.24em; font-variant-numeric: tabular-nums;
+  background: var(--p-heat); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+.bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.dates { display: flex; gap: 18px; }
+.dates small {
+  display: block; font-size: 9.5px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase;
+  color: rgba(246, 243, 239, 0.55);
+}
+.dates b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.qr-hint {
+  display: grid; justify-items: center; gap: 4px; flex-shrink: 0; max-width: 92px; text-align: center; color: #fff;
+  small { font-size: 9px; line-height: 1.25; color: rgba(246, 243, 239, 0.6); }
+}
+
+.back {
+  display: grid; place-content: center; justify-items: center; gap: 8px; transform: rotateY(180deg); padding: 34px 16px 16px;
+  small { color: rgba(246, 243, 239, 0.6); font-size: 12px; position: relative; }
+}
+.back-logo { position: absolute; top: 14px; left: 18px; height: 30px; width: auto; opacity: 0.9; }
+.qr-frame {
+  position: relative; padding: 8px; border-radius: 18px; background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 106, 38, 0.6), 0 16px 34px -14px rgba(255, 59, 47, 0.8);
+}
+.qr { display: block; width: min(28vw, 112px); height: auto; image-rendering: pixelated; }
+/* Stands in for the QR code: a frosted, unreadable pattern with the reason. */
+.qr-masked {
+  display: grid; place-items: center; align-content: center; gap: 6px; width: min(28vw, 112px); aspect-ratio: 1;
+  padding: 6px; border-radius: 10px; font-size: 10px; line-height: 1.3; font-weight: 650; text-align: center; color: #17161c;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.72)),
+    repeating-conic-gradient(#17161c 0 25%, #fff 0 50%) 0 0 / 14px 14px;
+  backdrop-filter: blur(6px);
+}
+.qr-masked.loading { background: repeating-conic-gradient(#17161c 0 25%, #fff 0 50%) 0 0 / 14px 14px; filter: blur(5px); opacity: 0.35; }
+.back-line { position: relative; display: flex; align-items: center; gap: 8px; }
+.back-code { position: relative; font-size: 16px; letter-spacing: 0.24em; }
+/* Empties over the QR code's period, restarted at each new one. */
+.countdown {
+  width: 18px; height: 18px; transform: rotate(-90deg);
+  circle { fill: none; stroke-width: 4; }
+  .track { stroke: rgba(255, 255, 255, 0.18); }
+  .left { stroke: #ff6a26; stroke-dasharray: 100; stroke-dashoffset: 0; animation: countdown var(--period, 5000ms) linear var(--start, 0ms) forwards; }
+}
+
+.flipped .front { transform: rotateY(-180deg); }
+.flipped .back { transform: rotateY(0deg); }
+.hint { margin: 0; }
+
+@keyframes countdown {
+  to { stroke-dashoffset: 100; }
+}
+@keyframes sheen {
+  0%, 100% { background-position: 0 0, 100% 0; }
+  50% { background-position: 0 0, 0% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheen { animation: none; }
+  .tilt { transition: none; }
+}
+@media (max-width: 360px) {
+  .front { padding: 14px 16px 16px; }
+  .dates { gap: 12px; }
+  .name { font-size: 18px; }
+  .photo { width: 72px; height: 72px; }
+}

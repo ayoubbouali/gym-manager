@@ -21,6 +21,9 @@
     </nav>
 
     <div class="nav-actions">
+      <a class="member-btn" routerLink="/connexion" aria-label="Espace adhérent"
+        ><lucide-icon [img]="icons.UserRound" [size]="18" /><span>Espace adhérent</span></a
+      >
       @if (cta(); as href) {
         <a class="btn btn-primary btn-sm" [href]="href" target="_blank" rel="noopener"
           >Nous rejoindre</a
@@ -47,6 +50,12 @@
           >{{ l.label }}<lucide-icon [img]="icons.ArrowUpRight" [size]="22" />
         </button>
       }
+      <a class="menu-member" routerLink="/connexion" [style.--i]="links().length">
+        <span class="idx"><lucide-icon [img]="icons.UserRound" [size]="14" /></span>Espace adhérent<lucide-icon
+          [img]="icons.ArrowUpRight"
+          [size]="22"
+        />
+      </a>
     </nav>
   }
 </header>
@@ -167,9 +176,6 @@
     <img class="footer-logo" [src]="logo()" alt="" />
     <p class="footer-brand">{{ club()?.name ?? '' }}</p>
     <p class="footer-meta">© {{ year }} · Tous droits réservés</p>
-    <a class="footer-staff" routerLink="/connexion"
-      >Espace gérant<lucide-icon [img]="icons.ArrowUpRight" [size]="14"
-    /></a>
   </div>
 </footer>
 

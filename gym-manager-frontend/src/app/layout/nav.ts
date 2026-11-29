@@ -21,6 +21,7 @@ export const NAV: NavGroup[] = [
     items: [
       { path: '/adherents', label: 'Adhérents', icon: 'users', permission: 'MEMBERS' },
       { path: '/fiche', label: 'Fiche adhérent', icon: 'id-card', permission: 'MEMBER_CARD' },
+      { path: '/scanner', label: 'Scanner', icon: 'scan-qr-code', permission: 'MEMBER_CARD' },
       { path: '/packs', label: 'Packs', icon: 'ticket', permission: 'PACKS' },
       { path: '/remises', label: 'Remises & durées', icon: 'badge-percent', permission: 'DISCOUNTS' },
     ],

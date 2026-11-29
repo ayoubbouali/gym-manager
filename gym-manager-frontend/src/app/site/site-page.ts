@@ -16,6 +16,7 @@ import {
   LucideAngularModule,
   Menu,
   MessageCircle,
+  UserRound,
   X,
 } from 'lucide-angular';
 import { CountUp, Reveal } from './motion';
@@ -72,7 +73,7 @@ export class SitePage implements OnInit {
   private readonly meta = inject(Meta);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly icons = { ArrowRight, ArrowUpRight, Clock, Menu, MessageCircle, X };
+  protected readonly icons = { ArrowRight, ArrowUpRight, Clock, Menu, MessageCircle, UserRound, X };
   protected readonly data = signal<SiteData | null>(null);
   protected readonly failed = signal(false);
   protected readonly menuOpen = signal(false);

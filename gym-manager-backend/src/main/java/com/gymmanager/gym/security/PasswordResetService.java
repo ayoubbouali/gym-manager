@@ -50,7 +50,7 @@ public class PasswordResetService {
     private final TransactionTemplate tx;
     private final EmailSender emailSender;
     private final SettingsService settings;
-    private final SecureRandom random = new SecureRandom();
+    private static final SecureRandom RANDOM = new SecureRandom();
     private final Map<String, Deque<Instant>> attempts = new ConcurrentHashMap<>();
 
     public PasswordResetService(AppUserRepository users, PasswordEncoder encoder, Clock clock,
@@ -140,11 +140,12 @@ public class PasswordResetService {
                 .ifPresent(AppUser::clearTempPassword));
     }
 
-    String newTempPassword() {
+    /** Random password meeting {@link UserService#passwordError}; also the member area's temporary code. */
+    public static String newTempPassword() {
         String pw;
         do {
             StringBuilder sb = new StringBuilder(TEMP_LENGTH);
-            for (int i = 0; i < TEMP_LENGTH; i++) sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+            for (int i = 0; i < TEMP_LENGTH; i++) sb.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
             pw = sb.toString();
         } while (UserService.passwordError(pw) != null);
         return pw;

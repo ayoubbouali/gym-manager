@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -28,7 +29,8 @@ public class SessionUserInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) return true;
+        // member area sessions are checked by PortalSessionInterceptor
+        if (!(auth instanceof UsernamePasswordAuthenticationToken) || !auth.isAuthenticated()) return true;
         AppUser u = users.findByUsernameIgnoreCase(auth.getName()).orElse(null);
         if (u == null || !u.isActive()) {
             HttpSession s = req.getSession(false);

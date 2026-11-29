@@ -1,5 +1,23 @@
 :host { display: grid; gap: 16px; }
-.hello { display: grid; gap: 6px; margin: 4px 0 4px; }
+.hello { display: flex; align-items: center; gap: 16px; margin: 4px 0; }
+.hello-text { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.hello-code { margin: 0; }
+.me {
+  position: relative; flex-shrink: 0; padding: 3px; border-radius: 50%; background: var(--p-heat);
+  box-shadow: 0 12px 30px -12px rgba(255, 59, 47, 0.75); transition: transform 0.35s var(--p-ease);
+  &:hover { transform: scale(1.04) rotate(-2deg); }
+}
+.me-photo {
+  display: block; width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid var(--p-bg);
+  &.initials {
+    display: grid; place-items: center; background: var(--p-bg); color: var(--p-ink); font-size: 24px; font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+}
+.me-add {
+  position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--p-ink); color: var(--p-bg); border: 2px solid var(--p-bg);
+}
 
 .ring-card { display: flex; align-items: center; gap: 22px; padding: 22px; flex-wrap: wrap; }
 .ring { position: relative; width: 168px; height: 168px; flex-shrink: 0; margin-inline: auto; }

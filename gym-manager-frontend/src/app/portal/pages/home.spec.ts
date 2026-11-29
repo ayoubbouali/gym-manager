@@ -13,6 +13,7 @@ import { PortalHomePage } from './home';
 
 describe('accueil de l’espace adhérent', () => {
   let me: ReturnType<typeof signal<PortalMe | null>>;
+  let photoUrl: ReturnType<typeof signal<string | null>>;
 
   async function render(over: Partial<MemberView> = {}) {
     me.set(portalMe(over));
@@ -26,6 +27,7 @@ describe('accueil de l’espace adhérent', () => {
     // reduced motion: the counters show their value at once
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
     me = signal<PortalMe | null>(null);
+    photoUrl = signal<string | null>(null);
     TestBed.configureTestingModule({
       imports: [PortalHomePage],
       providers: [
@@ -35,6 +37,7 @@ describe('accueil de l’espace adhérent', () => {
           provide: PortalAuthService,
           useValue: {
             me,
+            photoUrl,
             refresh: vi.fn().mockResolvedValue(undefined),
             site: vi.fn().mockResolvedValue({ sports: [], events: [] }),
             money: (v: number | null) => (v === null ? '—' : `${formatAmount(v)} DH`),
@@ -78,6 +81,17 @@ describe('accueil de l’espace adhérent', () => {
     expect(el.querySelector('.ring-card')!.classList).toContain('tone-none');
     expect(el.textContent).toContain('Aucun abonnement en cours.');
   });
+  it('affiche la photo de l’adhérent quand il en a une, ses initiales sinon, avec un lien vers le profil', async () => {
+    let el = await render();
+    expect(el.querySelector('.me img')).toBeNull();
+    expect(el.querySelector('.me .initials')!.textContent).toBe('SB');
+    expect(el.querySelector('.me')!.getAttribute('href')).toBe('/espace/profil');
+
+    photoUrl.set('/api/portal/photo?v=1');
+    el = await render();
+    expect(el.querySelector('.me img')!.getAttribute('src')).toBe('/api/portal/photo?v=1');
+    expect(el.querySelector('.me .initials')).toBeNull();
+  });
 });
 
 describe('anneau des jours restants', () => {
@@ -96,4 +110,5 @@ describe('anneau des jours restants', () => {
     // renewals paid in advance: never more than a full ring
     expect(ringProgress({ periodStart: '2026-11-01', endDate: '2026-12-01', remainingDays: 90 })).toBe(1);
   });
+
 });

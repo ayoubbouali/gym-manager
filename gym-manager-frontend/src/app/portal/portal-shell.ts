@@ -1,6 +1,7 @@
-import { Component, ViewEncapsulation, inject } from '@angular/core';
+import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
+import { logoUrl } from '../site/site-data';
 import { PortalAuthService } from './portal-auth.service';
 import { PortalTheme } from './portal-theme';
 
@@ -19,10 +20,10 @@ interface Tab {
   template: `
     <a class="p-skip" href="#p-main">Aller au contenu</a>
     <aside class="p-rail" aria-label="Espace adhérent">
-      <div class="p-brand">
-        <span class="p-brand-mark" aria-hidden="true">{{ initial() }}</span>
-        <span><b>{{ portal.me()?.clubName }}</b><small>Espace adhérent</small></span>
-      </div>
+      <a class="p-brand" routerLink="/espace" [attr.aria-label]="(portal.me()?.clubName ?? 'Club') + ', accueil de l’espace adhérent'">
+        <img class="p-brand-logo" [src]="logo()" alt="" />
+        <small>Espace adhérent</small>
+      </a>
       <nav>
         @for (t of tabs; track t.path) {
           <a [routerLink]="t.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: t.path === '/espace' }">
@@ -31,6 +32,16 @@ interface Tab {
         }
       </nav>
       <span class="p-grow"></span>
+      @if (portal.me(); as m) {
+        <a class="p-me" routerLink="/espace/profil" routerLinkActive="on" aria-label="Mon profil">
+          @if (portal.photoUrl(); as src) {
+            <img class="p-avatar" [src]="src" alt="" />
+          } @else {
+            <span class="p-avatar initials" aria-hidden="true">{{ m.firstName.charAt(0) }}{{ m.lastName.charAt(0) }}</span>
+          }
+          <span class="p-me-text"><b>{{ m.firstName }} {{ m.lastName }}</b><small>{{ m.code }}</small></span>
+        </a>
+      }
       <button type="button" class="p-rail-btn" (click)="theme.toggle()">
         <lucide-icon [name]="theme.dark() ? 'sun' : 'moon'" [size]="18" />{{ theme.dark() ? 'Thème clair' : 'Thème sombre' }}
       </button>
@@ -38,8 +49,10 @@ interface Tab {
     </aside>
 
     <header class="p-top">
-      <span class="p-brand-mark" aria-hidden="true">{{ initial() }}</span>
-      <b class="p-grow">{{ portal.me()?.clubName }}</b>
+      <a class="p-top-brand p-grow" routerLink="/espace" [attr.aria-label]="(portal.me()?.clubName ?? 'Club') + ', accueil de l’espace adhérent'">
+        <img class="p-top-logo" [src]="logo()" alt="" />
+        <b>{{ portal.me()?.clubName }}</b>
+      </a>
       <button type="button" class="p-icon-btn" (click)="theme.toggle()"
         [attr.aria-label]="theme.dark() ? 'Activer le thème clair' : 'Activer le thème sombre'">
         <lucide-icon [name]="theme.dark() ? 'sun' : 'moon'" [size]="20" />
@@ -76,11 +89,14 @@ export class PortalShell {
     { path: '/espace/profil', label: 'Profil', icon: 'user-round', tab: true },
   ];
 
+  /** The club's logo, the default one until the club data is loaded. */
+  protected readonly logo = signal(logoUrl(undefined));
+
   constructor() {
     this.theme.apply();
-  }
-
-  protected initial(): string {
-    return (this.portal.me()?.clubName ?? 'C').trim().charAt(0).toUpperCase();
+    this.portal.site().then(
+      (d) => this.logo.set(logoUrl(d.club)),
+      () => undefined,
+    );
   }
 }

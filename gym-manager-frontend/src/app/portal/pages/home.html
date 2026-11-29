@@ -1,7 +1,18 @@
 @if (me(); as m) {
   <header class="hello" reveal>
-    <p class="p-kicker">{{ m.clubName }}</p>
-    <h1 class="p-title">Bonjour, <span class="p-heat-text">{{ m.firstName }}</span></h1>
+    <div class="hello-text">
+      <p class="p-kicker">{{ m.clubName }}</p>
+      <h1 class="p-title">Bonjour, <span class="p-heat-text">{{ m.firstName }}</span></h1>
+      <p class="p-muted p-small hello-code">Adhérent {{ m.code }}</p>
+    </div>
+    <a class="me" routerLink="/espace/profil" [attr.aria-label]="portal.photoUrl() ? 'Mon profil' : 'Mon profil : ajouter une photo'">
+      @if (portal.photoUrl(); as src) {
+        <img class="me-photo" [src]="src" alt="" />
+      } @else {
+        <span class="me-photo initials" aria-hidden="true">{{ m.firstName.charAt(0) }}{{ m.lastName.charAt(0) }}</span>
+        <span class="me-add" aria-hidden="true"><lucide-icon name="camera" [size]="14" /></span>
+      }
+    </a>
   </header>
 
   <section class="p-card ring-card" [class]="'tone-' + tone()" reveal [reveal]="60" aria-labelledby="ring-title">

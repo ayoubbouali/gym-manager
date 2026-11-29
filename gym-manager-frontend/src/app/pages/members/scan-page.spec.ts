@@ -8,6 +8,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { APP_ICONS } from '../../core/icons';
 import { ScanPage } from './scan-page';
+import { scannedMember } from './scan-verdict.spec';
 
 describe('scan du QR code d’une carte de membre', () => {
   let api: Record<string, ReturnType<typeof vi.fn>>;
@@ -32,11 +33,15 @@ describe('scan du QR code d’une carte de membre', () => {
     });
   });
 
-  it('vérifie le jeton puis ouvre la fiche de l’adhérent', async () => {
-    api['scanMember'].mockResolvedValue({ code: 'A007' });
+  it('vérifie le jeton, affiche le verdict, puis « Suivant » ouvre la fiche', async () => {
+    api['scanMember'].mockResolvedValue({ code: 'A007', member: scannedMember() });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    await render('jeton-1');
+    const f = await render('jeton-1');
+    const el = f.nativeElement as HTMLElement;
     expect(api['scanMember']).toHaveBeenCalledWith('jeton-1');
+    expect(el.querySelector('app-scan-verdict.ok')).not.toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    (el.querySelector('.sv-btn:not(.ghost)') as HTMLButtonElement).click();
     expect(navigate).toHaveBeenCalledWith(['/fiche', 'A007'], { replaceUrl: true });
   });
 

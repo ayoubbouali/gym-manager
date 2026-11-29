@@ -1,7 +1,7 @@
 import { Component, ElementRef, ViewEncapsulation, computed, inject, input, model, signal, viewChild } from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
 import { PhoneCountry } from '../core/models';
-import { filterCountries } from '../shared/phone-input';
+import { blockNonPhoneChars, filterCountries, phoneChars } from '../shared/phone-input';
 import { PortalAuthService } from './portal-auth.service';
 
 /** Shown when the list cannot be loaded: Morocco is the default country of the sign-in. */
@@ -27,7 +27,7 @@ export function moroccoFirst(countries: PhoneCountry[]): PhoneCountry[] {
           <lucide-icon name="chevron-down" [size]="15" class="p-phone-chevron" />
         </button>
         <input [id]="inputId()" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required
-               [value]="number()" (input)="number.set(field.value)" [placeholder]="current().example || ''" #field />
+               [value]="number()" (beforeinput)="blockNonPhoneChars($event)" (input)="typed(field)" [placeholder]="current().example || ''" #field />
       </div>
       @if (open()) {
         <div class="p-phone-panel" (keydown)="arrows($event)">
@@ -78,6 +78,15 @@ export class PortalPhoneField {
       (list) => this.countries.set(moroccoFirst(list)),
       () => undefined,
     );
+  }
+
+  protected readonly blockNonPhoneChars = blockNonPhoneChars;
+
+  /** Pasted or autofilled letters are dropped too. */
+  protected typed(field: HTMLInputElement): void {
+    const clean = phoneChars(field.value);
+    if (clean !== field.value) field.value = clean;
+    this.number.set(clean);
   }
 
   protected toggle(): void {

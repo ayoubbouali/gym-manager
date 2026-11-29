@@ -63,8 +63,12 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         // The file name changes with the content (outputHashing: all), so it can be cached forever.
-        registry.addResourceHandler(HASHED_FILES, "/media/**")
+        registry.addResourceHandler(HASHED_FILES)
                 .addResourceLocations("classpath:/static/")
+                .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable());
+        // Files referenced from the CSS (country flags); the path after /media/ is resolved in static/media/.
+        registry.addResourceHandler("/media/**")
+                .addResourceLocations("classpath:/static/media/")
                 .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable());
         // Unhashed public images (icons, brand/): a day, so a replaced image shows up the next day at worst.
         registry.addResourceHandler(IMAGE_EXTENSIONS.stream().map(ext -> "/**/*." + ext).toArray(String[]::new))

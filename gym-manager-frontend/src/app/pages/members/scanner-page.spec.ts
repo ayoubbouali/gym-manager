@@ -6,7 +6,9 @@ import { LucideAngularModule } from 'lucide-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiService } from '../../core/api.service';
 import { APP_ICONS } from '../../core/icons';
-import { CAMERA, Camera, NOT_A_CARD, NO_CAMERA, QR_READER, READER_FAILED, ScannerPage, cameraProblem, tokenFromQr } from './scanner-page';
+import { MemberView } from '../../core/models';
+import { scannedMember } from './scan-verdict.spec';
+import { CAMERA, Camera, GRANTED_MS, NOT_A_CARD, NO_CAMERA, QR_READER, READER_FAILED, REFUSED_MS, ScannerPage, cameraProblem, tokenFromQr } from './scanner-page';
 
 const ORIGIN = 'https://club.example';
 
@@ -97,74 +99,103 @@ describe('scanner intégré', () => {
     fixture.detectChanges();
   }
 
-  it('ouvre la caméra arrière, puis la fiche de l’adhérent d’une carte valide', async () => {
-    api['scanMember'].mockResolvedValue({ code: 'A007' });
+  it('ouvre la caméra arrière ; carte valide : verdict vert avec l’adhérent, puis la lecture reprend', async () => {
+    api['scanMember'].mockResolvedValue({ code: 'A007', member: scannedMember() });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const vibrate = vi.fn();
     Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
-    const { fixture } = await render();
+    const { fixture, el } = await render();
     expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false });
     seen = `${origin}/scan/jeton-1`;
     await frames(fixture);
     expect(api['scanMember']).toHaveBeenCalledWith('jeton-1');
-    expect(navigate).toHaveBeenCalledWith(['/fiche', 'A007']);
-    expect(vibrate).toHaveBeenCalled();
+    expect(el.querySelector('app-scan-verdict.ok .sv-name')!.textContent).toContain('Lina');
+    expect(vibrate).toHaveBeenCalledWith(80);
+    expect(navigate).not.toHaveBeenCalled();
+    // no new reading while the verdict is on screen
+    await frames(fixture, 1000);
+    expect(api['scanMember']).toHaveBeenCalledTimes(1);
+    await frames(fixture, GRANTED_MS);
+    expect(el.querySelector('app-scan-verdict')).toBeNull();
+    // the same QR code still held up is not read again right away
+    expect(api['scanMember']).toHaveBeenCalledTimes(1);
   });
 
-  it('QR expiré : message du serveur, lecture continue, même contenu ignoré 3 s', async () => {
+  it('adhérent expiré : verdict rouge, qui reste plus longtemps', async () => {
+    api['scanMember'].mockResolvedValue({ code: 'A007', member: scannedMember({ state: 'EXPIRED', remainingDays: -3 }) });
+    const { fixture, el } = await render();
+    seen = `${origin}/scan/jeton-1`;
+    await frames(fixture);
+    expect(el.querySelector('app-scan-verdict.ko .sv-reason')!.textContent).toContain('Abonnement expiré');
+    await frames(fixture, GRANTED_MS);
+    expect(el.querySelector('app-scan-verdict')).not.toBeNull();
+    seen = null;
+    await frames(fixture, REFUSED_MS - GRANTED_MS);
+    expect(el.querySelector('app-scan-verdict')).toBeNull();
+  });
+
+  it('« Fiche » ouvre la fiche de l’adhérent', async () => {
+    api['scanMember'].mockResolvedValue({ code: 'A007', member: scannedMember() });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const { fixture, el } = await render();
+    seen = `${origin}/scan/jeton-1`;
+    await frames(fixture);
+    (el.querySelector('.sv-btn.ghost') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/fiche', 'A007']);
+    expect(el.querySelector('app-scan-verdict')).toBeNull();
+  });
+
+  it('QR expiré : verdict rouge avec le message du serveur, « Suivant » reprend la lecture', async () => {
     api['scanMember'].mockRejectedValue(new HttpErrorResponse({
       status: 410, error: { message: 'QR code expiré : demandez à l’adhérent de le présenter à nouveau.', code: 'QR_EXPIRED' },
     }));
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const { fixture, el } = await render();
     seen = `${origin}/scan/vieux`;
     await frames(fixture);
-    expect(el.querySelector('.notice')!.textContent).toContain('QR code expiré');
-    await frames(fixture, 2000);
+    expect(el.querySelector('app-scan-verdict.ko')!.textContent).toContain('QR code expiré');
+    (el.querySelector('.sv-btn:not(.ghost)') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-scan-verdict')).toBeNull();
+    // same content ignored 3 s, another one read right away
+    await frames(fixture, 1000);
     expect(api['scanMember']).toHaveBeenCalledTimes(1);
-    await frames(fixture, 1200);
-    expect(el.querySelector('.notice.error')).not.toBeNull(); // shown again after the 3 s, for the new attempt
-    expect(api['scanMember']).toHaveBeenCalledTimes(2);
-    // another code is read right away
-    api['scanMember'].mockResolvedValue({ code: 'B001' });
+    api['scanMember'].mockResolvedValue({ code: 'B001', member: scannedMember({ code: 'B001' }) });
     seen = `${origin}/scan/neuf`;
     await frames(fixture);
     expect(api['scanMember']).toHaveBeenLastCalledWith('neuf');
-    expect(navigate).toHaveBeenCalledWith(['/fiche', 'B001']);
+    expect(el.querySelector('app-scan-verdict.ok')).not.toBeNull();
   });
 
-  it('autre QR code : message, sans appel au serveur, qui disparaît après 3 s', async () => {
+  it('autre QR code : verdict rouge, sans appel au serveur', async () => {
     const { fixture, el } = await render();
     seen = 'https://autre.example/promo';
     await frames(fixture);
-    expect(el.querySelector('.notice')!.textContent).toContain(NOT_A_CARD);
+    expect(el.querySelector('app-scan-verdict.ko')!.textContent).toContain(NOT_A_CARD);
     expect(api['scanMember']).not.toHaveBeenCalled();
-    seen = null;
-    await frames(fixture, 3000);
-    expect(el.querySelector('.notice')).toBeNull();
   });
 
-  it('carte reconnue pendant le passage en arrière-plan : la fiche s’ouvre quand même', async () => {
-    let answer!: (v: { code: string }) => void;
+  it('erreur réseau : simple message, pas de verdict', async () => {
+    api['scanMember'].mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+    const { fixture, el } = await render();
+    seen = `${origin}/scan/jeton-1`;
+    await frames(fixture);
+    expect(el.querySelector('app-scan-verdict')).toBeNull();
+    expect(el.querySelector('.notice.error')!.textContent).toContain('vérifiez votre connexion');
+  });
+
+  it('carte reconnue pendant le passage en arrière-plan : le verdict s’affiche quand même', async () => {
+    let answer!: (v: { code: string; member: MemberView }) => void;
     api['scanMember'].mockReturnValue(new Promise((r) => (answer = r)));
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const { fixture } = await render();
+    const { fixture, el } = await render();
     seen = `${origin}/scan/jeton-1`;
     await frames(fixture);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
-    answer({ code: 'A007' });
+    answer({ code: 'A007', member: scannedMember() });
     await vi.advanceTimersByTimeAsync(0);
-    expect(navigate).toHaveBeenCalledWith(['/fiche', 'A007']);
-  });
-
-  it('échec de la navigation : pas de message « Impossible de vérifier »', async () => {
-    api['scanMember'].mockResolvedValue({ code: 'A007' });
-    vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('nav'));
-    const { fixture, el } = await render();
-    seen = `${origin}/scan/jeton-1`;
-    await frames(fixture);
-    expect(el.querySelector('.notice')).toBeNull();
+    fixture.detectChanges();
+    expect(el.querySelector('app-scan-verdict.ok')).not.toBeNull();
   });
 
   it('lecteur non chargé (réseau) : message de connexion et caméra éteinte', async () => {

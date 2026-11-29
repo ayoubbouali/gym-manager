@@ -3,7 +3,7 @@ header { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0; }
 
 /* The card stays dark in both themes, like a premium payment card. */
 .pass {
-  position: relative; width: min(100%, 420px); aspect-ratio: 1.586; padding: 0; border: 0; background: none;
+  position: relative; width: min(100%, 460px); aspect-ratio: 1.586; padding: 0; border: 0; background: none;
   cursor: pointer; perspective: 1200px; border-radius: 26px; -webkit-tap-highlight-color: transparent;
   --rx: 0deg; --ry: 0deg; --gx: 30%; --gy: 20%;
 }
@@ -45,11 +45,11 @@ header { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0; }
 }
 
 .front {
-  display: flex; flex-direction: column; justify-content: space-between; padding: 18px 22px 20px;
+  display: flex; flex-direction: column; justify-content: space-between; padding: 16px 20px 18px;
 }
 .top, .who, .bottom { position: relative; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.logo { height: 46px; width: auto; max-width: 46%; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(255, 59, 47, 0.35)); }
+.logo { height: 38px; width: auto; max-width: 46%; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(255, 59, 47, 0.35)); }
 .state {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px;
   font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; color: var(--tone); border: 1px solid currentColor;
@@ -61,12 +61,12 @@ header { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0; }
 .tone-ko { --tone: #ff5a4f; }
 .tone-none { --tone: #a1a1aa; }
 
-.who { display: flex; align-items: center; gap: 14px; }
+.who { display: flex; align-items: center; gap: 16px; margin: 6px 0; }
 .photo {
-  width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
-  border: 2px solid #0b0b0f; box-shadow: 0 0 0 2px #ff6a26, 0 8px 20px -6px rgba(255, 59, 47, 0.7);
+  width: clamp(80px, 22vw, 96px); height: clamp(80px, 22vw, 96px); border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  border: 3px solid #0b0b0f; box-shadow: 0 0 0 3px #ff6a26, 0 0 0 6px rgba(255, 106, 38, 0.18), 0 12px 28px -8px rgba(255, 59, 47, 0.8);
 }
-.initials { display: grid; place-items: center; font-weight: 800; font-size: 22px; color: #fff; background: var(--p-heat); }
+.initials { display: grid; place-items: center; font-weight: 800; font-size: 30px; color: #fff; background: var(--p-heat); }
 .id { min-width: 0; display: grid; }
 .id small { font-size: 10.5px; font-weight: 650; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(246, 243, 239, 0.55); }
 .name {
@@ -115,5 +115,5 @@ header { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0; }
   .front { padding: 14px 16px 16px; }
   .dates { gap: 12px; }
   .name { font-size: 18px; }
-  .photo { width: 54px; height: 54px; }
+  .photo { width: 72px; height: 72px; }
 }

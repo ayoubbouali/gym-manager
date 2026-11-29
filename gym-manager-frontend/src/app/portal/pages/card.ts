@@ -36,20 +36,22 @@ const TILT = 9;
             <span class="glow" aria-hidden="true"></span>
             <img class="watermark" [src]="logo()" alt="" aria-hidden="true" />
             <span class="sheen" aria-hidden="true"></span>
-            <span class="top">
-              <img class="logo" [src]="logo()" [alt]="m.clubName" />
-              <span class="state" [class]="'state tone-' + tone()">{{ labels[m.member.state] }}</span>
-            </span>
-            <span class="who">
+            <span class="main">
               @if (portal.photoUrl(); as src) {
                 <img class="photo" [src]="src" alt="" />
               } @else {
                 <span class="photo initials">{{ m.firstName.charAt(0) }}{{ m.lastName.charAt(0) }}</span>
               }
-              <span class="id">
-                <small>Membre</small>
-                <b class="name">{{ m.firstName }} {{ m.lastName }}</b>
-                <span class="code">{{ m.code }}</span>
+              <span class="side">
+                <span class="top">
+                  <img class="logo" [src]="logo()" [alt]="m.clubName" />
+                  <span class="state" [class]="'state tone-' + tone()">{{ labels[m.member.state] }}</span>
+                </span>
+                <span class="id">
+                  <small>Membre</small>
+                  <b class="name">{{ m.firstName }} {{ m.lastName }}</b>
+                  <span class="code">{{ m.code }}</span>
+                </span>
               </span>
             </span>
             <span class="bottom">

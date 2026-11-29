@@ -194,9 +194,12 @@ export interface RegistrationView {
   activityStartsAt: string; activityLocation: string;
 }
 
+/** Member area access: PENDING until the member has chosen a password with the temporary code. */
+export interface PortalAccess { status: 'NONE' | 'PENDING' | 'ACTIVE'; lastLoginAt: string | null; }
+
 export interface MemberCard {
   member: MemberView; activities: ActivityView[]; alertMessage: string | null; whatsappLink: string | null;
-  subscriptions: SubscriptionView[]; renewalStart: string;
+  subscriptions: SubscriptionView[]; renewalStart: string; portalAccess: PortalAccess;
 }
 
 export interface MemberPreview {

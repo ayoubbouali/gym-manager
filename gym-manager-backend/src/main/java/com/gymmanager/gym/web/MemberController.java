@@ -2,6 +2,9 @@ package com.gymmanager.gym.web;
 
 import com.gymmanager.gym.common.ApiException;
 import com.gymmanager.gym.common.FileStorage;
+import com.gymmanager.gym.security.PortalAccountService;
+import com.gymmanager.gym.security.PortalAccountService.AccessCreated;
+import com.gymmanager.gym.security.PortalAccountService.PortalAccess;
 import com.gymmanager.gym.service.ClubState;
 import com.gymmanager.gym.service.ClubStateService;
 import com.gymmanager.gym.service.MemberService;
@@ -20,6 +23,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.List;
 
@@ -31,6 +35,7 @@ public class MemberController {
     private final MemberService service;
     private final PaymentService payments;
     private final FileStorage files;
+    private final PortalAccountService portal;
 
     @GetMapping
     public List<MemberView> list() {
@@ -38,7 +43,8 @@ public class MemberController {
     }
 
     public record MemberCard(MemberView member, List<ActivityView> activities, String alertMessage, String whatsappLink,
-                             List<com.gymmanager.gym.service.Views.SubscriptionView> subscriptions, java.time.LocalDate renewalStart) {
+                             List<com.gymmanager.gym.service.Views.SubscriptionView> subscriptions, java.time.LocalDate renewalStart,
+                             PortalAccess portalAccess) {
     }
 
     /** Member card by code (e.g. A003): direct access by URL. */
@@ -54,7 +60,20 @@ public class MemberController {
                 .sorted((a, b) -> b.startDate().compareTo(a.startDate())).toList();
         return new MemberCard(m, st.activities().stream().filter(a -> m.activityIds().contains(a.id())).toList(),
                 showWhatsapp ? alert.message() : null, showWhatsapp ? alert.link() : null,
-                periods, periods.isEmpty() ? st.today() : com.gymmanager.gym.rules.Rules.renewalStart(periods.getFirst().endDate(), st.today()));
+                periods, periods.isEmpty() ? st.today() : com.gymmanager.gym.rules.Rules.renewalStart(periods.getFirst().endDate(), st.today()),
+                portal.access(m.id()));
+    }
+
+    /** Creates the member area access, or sends a new temporary code; the WhatsApp link carries it to the member. */
+    @PostMapping("/{id}/portal-access")
+    public AccessCreated createPortalAccess(@PathVariable Long id) {
+        return portal.createAccess(id, ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString());
+    }
+
+    @DeleteMapping("/{id}/portal-access")
+    public ResponseEntity<Void> revokePortalAccess(@PathVariable Long id) {
+        portal.revoke(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/preview")

@@ -1,0 +1,44 @@
+:host { display: grid; gap: 16px; justify-items: center; }
+header { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0; }
+
+.pass {
+  position: relative; width: min(100%, 400px); aspect-ratio: 1.586; padding: 0; border: 0; background: none;
+  cursor: pointer; perspective: 1400px; border-radius: 24px;
+}
+.face {
+  position: absolute; inset: 0; border-radius: 24px; overflow: hidden; backface-visibility: hidden;
+  -webkit-backface-visibility: hidden; transition: transform 0.8s var(--p-ease); text-align: left;
+  box-shadow: 0 24px 50px -18px rgba(255, 59, 47, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.front {
+  display: flex; flex-direction: column; justify-content: space-between; padding: 20px 22px; color: #fff;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.28), transparent 50%),
+    radial-gradient(80% 80% at 0% 100%, rgba(0, 0, 0, 0.28), transparent 60%),
+    linear-gradient(125deg, #ff3b2f 0%, #ff6a26 55%, #ff8a1f 100%);
+}
+.back {
+  display: grid; place-content: center; justify-items: center; gap: 6px; color: #15151b; background: #fff;
+  transform: rotateY(180deg);
+  b { font-size: 18px; letter-spacing: 0.08em; }
+  small { color: #5d5d69; }
+}
+.flipped .front { transform: rotateY(-180deg); }
+.flipped .back { transform: rotateY(0deg); }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.club { font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; font-size: 14px; }
+.tag { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
+.who { display: flex; align-items: center; gap: 14px; }
+.photo { width: 62px; height: 62px; border-radius: 18px; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.7); flex-shrink: 0; }
+.initials { display: grid; place-items: center; font-weight: 800; font-size: 22px; color: #fff; background: rgba(255, 255, 255, 0.2); }
+.name { display: block; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.code { color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; opacity: 0.9; letter-spacing: 0.08em; }
+.bottom {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  small { display: block; font-size: 11px; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.1em; }
+  b { font-size: 17px; }
+}
+.qr-mini { width: 54px; height: 54px; border-radius: 8px; background: #fff; padding: 3px; }
+.qr { width: min(42vw, 150px); height: auto; image-rendering: pixelated; }
+.hint { margin: 0; }

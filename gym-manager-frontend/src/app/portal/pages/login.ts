@@ -1,0 +1,89 @@
+import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { LucideAngularModule } from 'lucide-angular';
+import { errorMessage } from '../../core/notify.service';
+import { logoUrl } from '../../site/site-data';
+import { PortalAuthService } from '../portal-auth.service';
+import { PortalTheme } from '../portal-theme';
+
+/** Member sign-in (/connexion): phone and password, or the temporary code received by WhatsApp. */
+@Component({
+  selector: 'gm-portal-login',
+  imports: [FormsModule, RouterLink, LucideAngularModule],
+  template: `
+    <div class="p-auth">
+      <div class="p-auth-glow" aria-hidden="true"></div>
+      <form class="p-card p-auth-card" (ngSubmit)="submit()" aria-labelledby="login-title">
+        <img class="p-auth-logo" [src]="logo()" alt="" />
+        <p class="p-kicker">{{ clubName() }}</p>
+        <h1 id="login-title" class="p-title">Espace <span class="p-heat-text">adhérent</span></h1>
+        <p class="p-muted lead">Suivez votre abonnement, vos paiements et votre planning.</p>
+        <label class="p-field"><span>Numéro de téléphone</span>
+          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" [(ngModel)]="phone" placeholder="06 12 34 56 78" required autofocus />
+        </label>
+        <label class="p-field"><span>Mot de passe ou code provisoire</span>
+          <span class="p-input-wrap">
+            <input name="password" [type]="show() ? 'text' : 'password'" autocomplete="current-password" [(ngModel)]="password" required />
+            <button type="button" class="p-eye" (click)="show.set(!show())" [attr.aria-label]="show() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'">
+              <lucide-icon [name]="show() ? 'eye-off' : 'eye'" [size]="18" />
+            </button>
+          </span>
+        </label>
+        @if (error()) {<p class="p-error" role="alert">{{ error() }}</p>}
+        <button class="p-btn p-btn-primary p-btn-block" type="submit" [disabled]="busy()">Se connecter</button>
+        <p class="p-muted p-small help">
+          Pas encore d’accès ? Demandez-le à l’accueil du club : vous recevrez un code provisoire par WhatsApp.
+          Mot de passe oublié ? L’accueil peut vous renvoyer un code.
+        </p>
+        <a class="back" routerLink="/">← Retour au site du club</a>
+      </form>
+    </div>
+  `,
+  styleUrls: ['../portal-base.scss', './auth.scss'],
+  host: { class: 'gm-portal' },
+  encapsulation: ViewEncapsulation.None,
+})
+export class PortalLoginPage {
+  private readonly portal = inject(PortalAuthService);
+  private readonly router = inject(Router);
+  protected phone = '';
+  protected password = '';
+  protected readonly show = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly clubName = signal('');
+  protected readonly logo = signal('/brand/logo.png');
+
+  constructor() {
+    inject(PortalTheme).apply();
+    this.portal.site().then(
+      (d) => {
+        this.clubName.set(d.club.name);
+        this.logo.set(logoUrl(d.club));
+      },
+      () => undefined,
+    );
+    // already signed in: straight to the member area
+    this.portal.ensureLoaded().then((me) => {
+      if (me) this.router.navigateByUrl(me.mustChangePassword ? '/espace/mot-de-passe' : '/espace');
+    });
+  }
+
+  async submit(): Promise<void> {
+    if (!this.phone.trim() || !this.password) {
+      this.error.set('Saisissez votre numéro de téléphone et votre mot de passe.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const me = await this.portal.login(this.phone.trim(), this.password);
+      this.router.navigateByUrl(me.mustChangePassword ? '/espace/mot-de-passe' : '/espace');
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

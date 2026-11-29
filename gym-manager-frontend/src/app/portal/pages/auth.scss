@@ -1,0 +1,21 @@
+.gm-portal {
+  .p-auth {
+    position: relative; min-height: 100dvh; display: grid; place-items: center; overflow: hidden;
+    padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  .p-auth-glow {
+    position: absolute; width: 520px; height: 520px; border-radius: 50%; top: -220px; right: -180px;
+    background: var(--p-heat); filter: blur(120px); opacity: 0.35; pointer-events: none;
+  }
+  .p-auth-card { width: min(100%, 420px); padding: 28px 22px; display: grid; animation: p-auth-in 0.7s var(--p-ease); }
+  .p-auth-logo { width: 120px; height: auto; margin: 0 auto 14px; filter: drop-shadow(0 10px 24px rgba(255, 59, 47, 0.35)); }
+  .p-auth-card .p-title { margin: 6px 0 6px; }
+  .lead { margin: 0 0 20px; }
+  .help { margin: 16px 0 0; text-align: center; }
+  .back { margin-top: 14px; text-align: center; font-size: 14px; color: var(--p-muted); text-decoration: none; }
+  .second { margin-top: 10px; }
+}
+@keyframes p-auth-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}

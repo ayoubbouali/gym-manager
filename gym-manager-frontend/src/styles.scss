@@ -551,3 +551,6 @@ input[type=password]::-ms-reveal, input[type=password]::-ms-clear { display: non
   }
 }
 @media (max-width: 720px) { .figures-toggle { position: static; margin-bottom: 8px; } }
+
+/* ---------- member card: member area access ---------- */
+.portal-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }

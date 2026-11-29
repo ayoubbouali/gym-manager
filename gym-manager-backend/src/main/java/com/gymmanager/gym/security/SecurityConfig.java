@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
  *   registrations are open to any signed-in user, since several pages use them;
  * - editing the referentials needs EDIT_REFERENTIALS; correcting, cancelling or deleting a payment, or
  *   deleting a period, needs MANAGE_PAYMENTS; any other write needs SETTINGS.
+ * "Signed-in user" means a staff account (ROLE_STAFF): a member area session (ROLE_MEMBER) only reaches /api/portal/**.
  * CSRF: the session cookie is SameSite=Strict and HttpOnly, and the API only accepts JSON/multipart.
  */
 @Configuration
@@ -53,8 +54,10 @@ public class SecurityConfig {
                 .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(
                         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; frame-ancestors 'none'")))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/api/public/**", "/api/auth/login").permitAll()
-                        .requestMatchers("/api/auth/**").authenticated()
+                        .requestMatchers("/api/public/**", "/api/auth/login", "/api/portal/login").permitAll()
+                        // the member area and the staff application never share a session
+                        .requestMatchers("/api/portal/**").hasAuthority(MemberAuthentication.AUTHORITY)
+                        .requestMatchers("/api/auth/**").hasAuthority(UserService.STAFF)
                         // APIs proper to a page, including reads; the staff page lists the functions
                         .requestMatchers(HttpMethod.GET, "/api/functions/**").hasAnyAuthority(a(Permission.STAFF), a(Permission.SETTINGS))
                         .requestMatchers(HttpMethod.GET, "/api/payroll/stats").hasAnyAuthority(a(Permission.PAYROLL), a(Permission.STATS))
@@ -78,9 +81,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/payments/**").hasAuthority(a(Permission.MANAGE_PAYMENTS))
                         .requestMatchers(HttpMethod.DELETE, "/api/payments/**", "/api/subscriptions/**").hasAuthority(a(Permission.MANAGE_PAYMENTS))
                         .requestMatchers("/api/payments/*/cancel").hasAuthority(a(Permission.MANAGE_PAYMENTS))
-                        .requestMatchers(HttpMethod.POST, "/api/payments").authenticated()
-                        .requestMatchers("/api/members/**", "/api/registrations/**").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/payments").hasAuthority(UserService.STAFF)
+                        .requestMatchers("/api/members/*/portal-access").hasAnyAuthority(a(Permission.MEMBERS), a(Permission.MEMBER_CARD))
+                        .requestMatchers("/api/members/**", "/api/registrations/**").hasAuthority(UserService.STAFF)
+                        .requestMatchers(HttpMethod.GET, "/api/**").hasAuthority(UserService.STAFF)
                         .requestMatchers("/api/packs/**", "/api/discounts/**", "/api/durations/**", "/api/sports/**", "/api/activities/**")
                         .hasAuthority(a(Permission.EDIT_REFERENTIALS))
                         // any other write on the API

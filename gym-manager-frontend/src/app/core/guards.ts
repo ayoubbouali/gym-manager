@@ -10,13 +10,13 @@ export const authGuard: CanActivateFn = async () => {
   const router = inject(Router);
   const config = inject(ConfigService);
   const user = await auth.ensureLoaded();
-  if (!user) return router.parseUrl('/connexion');
+  if (!user) return router.parseUrl('/gestion');
   if (user.mustChangePassword) return router.parseUrl('/mot-de-passe');
   if (!config.config()) {
     try {
       await config.load();
     } catch {
-      return router.parseUrl('/connexion');
+      return router.parseUrl('/gestion');
     }
   }
   return true;
@@ -28,8 +28,9 @@ export function permissionGuard(permission: Permission): CanActivateFn {
 }
 
 export const passwordGuard: CanActivateFn = async () => {
+  const router = inject(Router);
   const user = await inject(AuthService).ensureLoaded();
-  return user ? true : inject(Router).parseUrl('/connexion');
+  return user ? true : router.parseUrl('/gestion');
 };
 
 /** Matches only without a session: the home page then shows the public site. */

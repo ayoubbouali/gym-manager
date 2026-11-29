@@ -5,7 +5,10 @@ import { Shell } from './layout/shell';
 export const routes: Routes = [
   // The public site is the home page of a visitor; signed-in users get the dashboard there instead.
   { path: '', pathMatch: 'full', canMatch: [visitorGuard], loadComponent: () => import('./site/site-page').then((m) => m.SitePage), title: 'Notre club' },
-  { path: 'connexion', loadComponent: () => import('./pages/auth/login').then((m) => m.LoginPage), title: 'Connexion' },
+  // Member sign-in, linked from the public site; the staff one is only reached by typing /gestion.
+  { path: 'connexion', loadComponent: () => import('./portal/pages/login').then((m) => m.PortalLoginPage), title: 'Espace adhérent' },
+  { path: 'gestion', loadComponent: () => import('./pages/auth/login').then((m) => m.LoginPage), title: 'Connexion' },
+  { path: 'espace', loadChildren: () => import('./portal/portal.routes').then((m) => m.PORTAL_ROUTES) },
   { path: 'mot-de-passe-oublie', loadComponent: () => import('./pages/auth/forgot-password').then((m) => m.ForgotPasswordPage), title: 'Mot de passe oublié' },
   { path: 'mot-de-passe', canActivate: [passwordGuard], loadComponent: () => import('./pages/auth/change-password').then((m) => m.ChangePasswordPage), title: 'Changer le mot de passe' },
   {

@@ -69,7 +69,7 @@ export class AuthService {
       await this.api.post('/auth/logout');
     } finally {
       this.clear();
-      this.router.navigateByUrl('/connexion');
+      this.router.navigateByUrl('/gestion');
     }
   }
 

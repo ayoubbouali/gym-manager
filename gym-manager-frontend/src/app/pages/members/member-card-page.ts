@@ -56,6 +56,23 @@ import { cancelWithReason, notifyReceipt, openPaymentDialog, openRenewDialog, re
           <button mat-stroked-button (click)="edit(c.member)"><lucide-icon name="pencil" [size]="16" /> Modifier</button>
           <button mat-stroked-button class="btn-outline-danger" (click)="remove(c.member)"><lucide-icon name="trash-2" [size]="16" /> Supprimer</button>
         </div>
+        <div class="portal-row">
+          <span class="muted small">Espace adhérent</span>
+          @switch (c.portalAccess.status) {
+            @case ('ACTIVE') {<span class="badge ok">Accès actif</span>}
+            @case ('PENDING') {<span class="badge warn">Code envoyé, en attente</span>}
+            @default {<span class="badge neutral">Sans accès</span>}
+          }
+          @if (c.portalAccess.lastLoginAt) {<span class="muted small">dernière connexion le {{ c.portalAccess.lastLoginAt | frDateTime }}</span>}
+          <span class="grow"></span>
+          <button mat-stroked-button (click)="portalAccess(c)" [disabled]="portalBusy()"
+                  matTooltip="Envoie un code provisoire valable 72 h par WhatsApp ; l'adhérent se connecte avec son téléphone.">
+            <lucide-icon name="key-round" [size]="16" /> {{ c.portalAccess.status === 'NONE' ? "Créer l'accès" : 'Renvoyer un code' }}
+          </button>
+          @if (c.portalAccess.status !== 'NONE') {
+            <button mat-stroked-button class="btn-outline-danger" (click)="revokePortal(c)"><lucide-icon name="ban" [size]="16" /> Révoquer</button>
+          }
+        </div>
         <div class="profile">
           <div class="photo-col">
             @if (c.member.hasPhoto) {
@@ -268,6 +285,7 @@ export class MemberCardPage {
   query = signal('');
   photoVersion = signal(Date.now());
   activityToAdd: number | null = null;
+  portalBusy = signal(false);
 
   suggestions = computed(() => {
     const q = norm(this.query());
@@ -448,6 +466,47 @@ export class MemberCardPage {
     if (!(await this.confirm.confirm({ title, message, confirmLabel: 'Supprimer', danger: true }))) return;
     try {
       await this.api.remove('subscriptions', s.id);
+      this.reload();
+    } catch (e) {
+      this.notify.error(e);
+    }
+  }
+
+  /**
+   * Creates the member area access (or sends a new code) and opens the WhatsApp message carrying the code. The tab is
+   * opened before the request: once the response arrives, the browser would no longer count it as the user's click.
+   */
+  async portalAccess(c: MemberCard): Promise<void> {
+    const tab = window.open('', '_blank');
+    this.portalBusy.set(true);
+    try {
+      const r = await this.api.post<{ whatsappLink: string }>(`/members/${c.member.id}/portal-access`);
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = r.whatsappLink;
+      } else {
+        window.open(r.whatsappLink, '_blank', 'noopener');
+      }
+      this.notify.success(c.portalAccess.status === 'NONE' ? 'Accès créé : envoyez le message WhatsApp.' : 'Nouveau code créé : envoyez le message WhatsApp.');
+      this.reload();
+    } catch (e) {
+      tab?.close();
+      this.notify.error(e);
+    } finally {
+      this.portalBusy.set(false);
+    }
+  }
+
+  async revokePortal(c: MemberCard): Promise<void> {
+    const ok = await this.confirm.confirm({
+      title: `Révoquer l'accès à l'espace adhérent de ${c.member.firstName} ${c.member.lastName} ?`,
+      message: "L'adhérent est déconnecté et ne pourra plus se connecter tant qu'un nouvel accès n'est pas créé.",
+      confirmLabel: 'Révoquer', danger: true,
+    });
+    if (!ok) return;
+    try {
+      await this.api.delete(`/members/${c.member.id}/portal-access`);
+      this.notify.success('Accès révoqué.');
       this.reload();
     } catch (e) {
       this.notify.error(e);

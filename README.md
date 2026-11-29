@@ -137,7 +137,7 @@ Un nouveau mot de passe est demandé à la **première connexion** : 8 caractèr
 
 Chaque compte peut avoir une **adresse e-mail**, saisie par l'ADMIN (Paramètres › Utilisateurs) ou par l'utilisateur lui-même (menu utilisateur › **Mon compte**).
 
-Sur la page de connexion, **Mot de passe oublié ?** demande l'identifiant et envoie à cette adresse un **mot de passe provisoire** :
+Sur la page de connexion du personnel (`/gestion`), **Mot de passe oublié ?** demande l'identifiant et envoie à cette adresse un **mot de passe provisoire** :
 
 - valable **30 minutes** ; il est stocké uniquement haché (BCrypt) ;
 - l'ancien mot de passe reste valable tant que le provisoire n'a pas servi (une connexion avec l'ancien annule le provisoire) ;
@@ -172,6 +172,24 @@ MAIL_FROM=club@mon-domaine.fr
 Les vraies variables d'environnement restent prioritaires sur ce fichier.
 
 Avec Docker, mettre ces variables dans `docker/.env` (fichier à ne pas versionner).
+
+## 4 ter. Deux espaces : gestion (`/gestion`) et espace adhérent (`/espace`)
+
+L'application a deux entrées, avec des sessions séparées que le serveur ne mélange jamais :
+
+| Espace | Connexion | Pour qui | API |
+| --- | --- | --- | --- |
+| **Gestion du club** | `/gestion` (identifiant + mot de passe) | le personnel (comptes de Paramètres › Utilisateurs) | `/api/**` sauf `/api/portal/**` |
+| **Espace adhérent** | `/connexion` (téléphone + mot de passe) | les adhérents dont le club a créé l'accès | `/api/portal/**` |
+
+- **Aucun lien ne mène à `/gestion`** : le personnel tape l'adresse (à mettre en favori). Le site public affiche un bouton **Espace adhérent** (en-tête et menu mobile) qui ouvre `/connexion`. Les autres adresses de la gestion (`/adherents`, `/fiche/A003`…) n'ont pas changé.
+- **Cloisonnement côté serveur** : une session adhérent n'atteint que `/api/portal/**` et `/api/public/**` (403 ailleurs) ; une session du personnel reçoit 403 sur `/api/portal/**`. Un adhérent ne lit que ses propres données (abonnements, reçus, photo), d'après sa session et jamais d'après un identifiant envoyé par le navigateur.
+- **Création de l'accès** : depuis la fiche adhérent (droit Adhérents ou Fiche adhérent), **Créer l'accès** génère un **code provisoire valable 72 h** (stocké haché) et ouvre WhatsApp avec un message pour l'adhérent : lien `https://<domaine>/connexion`, code et validité. **Renvoyer un code** en crée un nouveau ; l'ancien mot de passe reste valable tant que le code n'a pas servi. **Révoquer** supprime l'accès et ferme la session de l'adhérent à son prochain appel. Il n'y a ni inscription autonome, ni envoi par SMS ou e-mail.
+- **Téléphone** : l'adhérent se connecte avec le numéro de sa fiche, saisi dans n'importe quel format (`06 12 34 56 78`, `+212612345678`) : les numéros sont comparés en E.164, dans le pays du club. Deux adhérents ayant un accès ne peuvent pas partager le même numéro (409).
+- **Première connexion** : avec le code, puis choix d'un mot de passe (mêmes règles que pour le personnel). Mot de passe oublié : l'accueil renvoie un code.
+- **Limite de tentatives** (connexions du personnel et des adhérents) : après 5 échecs pour un même identifiant ou 20 pour une même adresse IP en 15 minutes, la connexion répond 429 « Trop de tentatives, réessayez dans quelques minutes ».
+- **Contenu de l'espace** (mobile d'abord, thème clair ou sombre partagé avec la gestion) : accueil (anneau des jours restants coloré selon l'état, date de fin, reste à payer, pack, sports, prochaine séance), abonnements (périodes, paiements, reçus PDF identiques à ceux de la gestion), bouton **Renouveler** (message WhatsApp pré-rempli vers le téléphone du club), carte de membre avec QR code (`/fiche/<code>`, à scanner par l'accueil), planning de ses sports, activités à venir (« Je participe » envoie une demande WhatsApp : l'inscription reste faite par le club), profil (photo, téléphone, mot de passe, thème, déconnexion). Pas de paiement en ligne.
+- Les accès (`member_accounts`) ne font pas partie des sauvegardes, comme les comptes du personnel ; une restauration, une réinitialisation ou la suppression d'un adhérent supprime ses accès.
 
 ## 5. Paiements, renouvellements et paie
 
@@ -215,6 +233,7 @@ Avec Docker, mettre ces variables dans `docker/.env` (fichier à ne pas versionn
 
 - `gym-manager-backend/src/test/java/.../rules/RulesTest.java` : **tests** des règles RG-PACK, RG-PRIX (avec et sans cumul), RG-FIN (fins de mois, années bissextiles), RG-JOURS, RG-STATUT, RG-ACTIF, RG-SITUATION (seuils paramétrés), RG-SALAIRE (fixe, commission au prix mensuel des adhérents en cours, jour limite d'inscription reporté au mois suivant, coachs multiples en part entière ou partagée, adhérent compté une seule fois), RG-MASSE, RG-CA (mois, trimestre, année, par sport), statut Payé / Partiel / Impayé, reste à payer, RG-RENOUV, RG-PURGE, RG-CHARGE (mois dus d'une charge permanente) et RG-INSCR (tranches d'âge, taux de renouvellement).
 - `gym-manager-backend/src/test/java/.../AcceptanceTest.java` : **41 tests** (dont la sauvegarde, la restauration à l'identique, les sauvegardes refusées et la réinitialisation) de bout en bout de l'API sur les données du seed, avec la date du jour figée au 18/11/2026, sur un PostgreSQL 17 lancé par Testcontainers (Docker requis). Ils couvrent les critères 2 à 7, 9 et 10 de la section 12, les validations et les activités complètes, ainsi que les paiements partiels, les reçus PDF, les modifications et annulations, les renouvellements, l'adhérent sans abonnement, la paie, les droits de l'ACCUEIL, ainsi que le mot de passe oublié (réponse identique, expiration, remplacement de l'ancien mot de passe, limites de fréquence, envoi non configuré ou en échec) l'adresse e-mail (unique), le téléphone et la photo des comptes, et les rôles personnalisés.
+- `gym-manager-backend/src/test/java/.../PortalTest.java` : espace adhérent (première connexion avec le code, code expiré, limite de tentatives, accès révoqué ou adhérent supprimé, cloisonnement dans les deux sens, reçus d'un autre adhérent, accès créé deux fois, unicité du téléphone, photo).
 - `gym-manager-frontend/src/**/*.spec.ts` : formats français, recherche sans accents, tri, filtres et pagination des tableaux.
 
 ## 7. Organisation du code
@@ -236,6 +255,8 @@ gym-manager-frontend/src/app/
   shared/    tableau triable/paginé, sélection multiple avec recherche, modales, badges, graphiques
   layout/    menu latéral + en-tête
   pages/     une page par écran (11 pages + connexion)
+  site/      site vitrine public
+  portal/    espace adhérent (/espace) : routes, session, coque à onglets, pages
 ```
 
 Principales routes de l'API : `/api/payments` (+ `/{id}/receipt.pdf`), `/api/members/{id}/renew`, `/api/payroll` (+ `/payments/{id}/receipt.pdf`), `/api/members`, `/api/packs`, `/api/discounts`, `/api/durations`, `/api/sports`, `/api/staff`, `/api/activities`, `/api/registrations`, `/api/alerts`, `/api/dashboard`, `/api/stats`, `/api/settings`, `/api/users`, `/api/functions`, `/api/config`, `/api/auth/*`.

@@ -1,0 +1,79 @@
+@if (me(); as m) {
+  <header class="hello" reveal>
+    <p class="p-kicker">{{ m.clubName }}</p>
+    <h1 class="p-title">Bonjour, <span class="p-heat-text">{{ m.firstName }}</span></h1>
+  </header>
+
+  <section class="p-card ring-card" [class]="'tone-' + tone()" reveal [reveal]="60" aria-labelledby="ring-title">
+    <h2 id="ring-title" class="sr-only">Mon abonnement</h2>
+    <div class="ring" role="img"
+      [attr.aria-label]="daysLeft() + ' jours restants' + (member().endDate ? ', jusqu’au ' + (member().endDate | frDate) : '')">
+      <svg viewBox="0 0 128 128" aria-hidden="true">
+        <circle class="track" cx="64" cy="64" [attr.r]="radius" />
+        <circle class="bar" cx="64" cy="64" [attr.r]="radius"
+          [attr.stroke-dasharray]="circumference" [style.stroke-dashoffset]="offset()" />
+      </svg>
+      <div class="ring-center">
+        <b [countUp]="daysLeft()">{{ daysLeft() }}</b>
+        <span>jour{{ daysLeft() > 1 ? 's' : '' }} restant{{ daysLeft() > 1 ? 's' : '' }}</span>
+      </div>
+    </div>
+    <div class="ring-side">
+      <span class="p-pill state" [class]="tone()">{{ labels[member().state] }}</span>
+      @if (member().endDate) {
+        <p class="end">
+          @if (expiredSince()) {Terminé le} @else {Jusqu’au}
+          <b>{{ member().endDate | frDate }}</b>
+        </p>
+        @if (expiredSince()) {<p class="p-muted p-small">depuis {{ expiredSince() }} jour{{ expiredSince() > 1 ? 's' : '' }}</p>}
+      } @else {
+        <p class="p-muted">Aucun abonnement en cours.</p>
+      }
+      @if (m.whatsappClub) {
+        <a class="p-btn p-btn-primary p-btn-sm" [href]="m.whatsappClub" target="_blank" rel="noopener">
+          <lucide-icon name="refresh-cw" [size]="16" /> Renouveler
+        </a>
+      }
+    </div>
+  </section>
+
+  <div class="tiles">
+    <section class="p-card tile" reveal [reveal]="120">
+      <p class="p-kicker">Reste à payer</p>
+      <p class="big" [class.due]="member().balance > 0">{{ portal.money(member().balance) }}</p>
+      <a routerLink="/espace/abonnements" class="more">Paiements et reçus <lucide-icon name="chevron-right" [size]="16" /></a>
+    </section>
+    <section class="p-card tile" reveal [reveal]="160">
+      <p class="p-kicker">Pack</p>
+      <p class="big pack">{{ member().pack?.name ?? '—' }}</p>
+      @if (member().price !== null) {<p class="p-muted p-small">{{ portal.money(member().price) }} la période</p>}
+    </section>
+  </div>
+
+  <section class="p-card" reveal [reveal]="200">
+    <div class="p-card-head"><h2>Mes sports</h2></div>
+    <div class="sports">
+      @for (s of member().sports; track s.id) {
+        <span class="p-sport" [style.--c]="s.color">{{ s.name }}</span>
+      } @empty {
+        <span class="p-muted">Aucun sport.</span>
+      }
+    </div>
+    @if (next(); as n) {
+      <a class="next" routerLink="/espace/planning">
+        <lucide-icon name="clock" [size]="20" />
+        <span class="p-grow"><small class="p-muted">Prochaine séance</small><b>{{ n.sport.name }} · {{ when(n) }}</b></span>
+        <lucide-icon name="chevron-right" [size]="18" />
+      </a>
+    }
+  </section>
+
+  <a class="p-card link-card" routerLink="/espace/activites" reveal [reveal]="240">
+    <span class="link-icon"><lucide-icon name="sparkles" [size]="22" /></span>
+    <span class="p-grow">
+      <b>Activités du club</b>
+      <small class="p-muted">{{ upcoming().length ? upcoming().length + ' à venir' : 'Événements et sorties' }}</small>
+    </span>
+    <lucide-icon name="chevron-right" [size]="18" />
+  </a>
+}

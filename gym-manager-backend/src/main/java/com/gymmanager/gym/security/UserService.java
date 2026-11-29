@@ -21,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -54,9 +55,14 @@ public class UserService {
         return p.isEmpty() ? EnumSet.noneOf(Permission.class) : EnumSet.copyOf(p);
     }
 
-    /** Spring Security authorities of an account: one per permission of its role. */
+    /** Authority of every staff account, which a member area session never has. */
+    public static final String STAFF = "ROLE_STAFF";
+
+    /** Spring Security authorities of an account: {@link #STAFF} and one per permission of its role. */
     public static Set<String> authorities(AppUser u) {
-        return u.getUserRole().getPermissions().stream().map(Permission::authority).collect(Collectors.toSet());
+        Set<String> a = u.getUserRole().getPermissions().stream().map(Permission::authority).collect(Collectors.toCollection(HashSet::new));
+        a.add(STAFF);
+        return a;
     }
 
     private static final String LAST_SETTINGS = "Il doit rester au moins un utilisateur actif ayant accès aux Paramètres.";

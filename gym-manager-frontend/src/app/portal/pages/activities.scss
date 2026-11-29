@@ -1,0 +1,17 @@
+:host { display: grid; gap: 12px; }
+header { display: grid; gap: 6px; margin: 4px 0; }
+.event { display: flex; gap: 14px; align-items: flex-start; }
+.date {
+  width: 56px; flex-shrink: 0; padding: 8px 0; border-radius: 16px; text-align: center; color: #fff; background: var(--p-heat);
+  b { display: block; font-size: 22px; line-height: 1; font-weight: 850; }
+  small { text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+}
+.body { min-width: 0; h2 { font-size: 17px; font-weight: 750; } p { margin: 4px 0 0; } }
+.desc { color: var(--p-muted); font-size: 14px; }
+.foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.price { font-weight: 750; }
+.past {
+  list-style: none; margin: 0; padding: 0;
+  li { padding: 8px 0; border-top: 1px solid var(--p-line); display: grid; }
+  li:first-child { border-top: 0; }
+}

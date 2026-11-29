@@ -1,5 +1,6 @@
 package com.gymmanager.gym.web;
 
+import com.gymmanager.gym.security.PortalSessionInterceptor;
 import com.gymmanager.gym.security.SessionUserInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
@@ -27,16 +28,20 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final SessionUserInterceptor sessionUserInterceptor;
     private final SiteChangeInterceptor siteChangeInterceptor;
+    private final PortalSessionInterceptor portalSessionInterceptor;
 
-    public WebConfig(SessionUserInterceptor sessionUserInterceptor, SiteChangeInterceptor siteChangeInterceptor) {
+    public WebConfig(SessionUserInterceptor sessionUserInterceptor, SiteChangeInterceptor siteChangeInterceptor,
+                     PortalSessionInterceptor portalSessionInterceptor) {
         this.sessionUserInterceptor = sessionUserInterceptor;
         this.siteChangeInterceptor = siteChangeInterceptor;
+        this.portalSessionInterceptor = portalSessionInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(sessionUserInterceptor).addPathPatterns("/api/**").excludePathPatterns("/api/public/**", "/api/auth/login");
-        registry.addInterceptor(siteChangeInterceptor).addPathPatterns("/api/**").excludePathPatterns("/api/public/**", "/api/auth/**");
+        registry.addInterceptor(sessionUserInterceptor).addPathPatterns("/api/**").excludePathPatterns("/api/public/**", "/api/auth/login", "/api/portal/**");
+        registry.addInterceptor(portalSessionInterceptor).addPathPatterns("/api/portal/**").excludePathPatterns("/api/portal/login");
+        registry.addInterceptor(siteChangeInterceptor).addPathPatterns("/api/**").excludePathPatterns("/api/public/**", "/api/auth/**", "/api/portal/**");
     }
 
     /** MIME type of the web app manifest (application icon on phones / tablets). */

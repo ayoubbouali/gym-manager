@@ -194,9 +194,24 @@ export interface RegistrationView {
   activityStartsAt: string; activityLocation: string;
 }
 
+/** Member area access. `device`: the registered device; `pendingDevice`: a device refused at sign-in, awaiting approval. */
+export interface PortalAccess {
+  status: 'NONE' | 'PENDING' | 'ACTIVE';
+  lastLoginAt: string | null;
+  device: { label: string; since: string; lastSeenAt: string } | null;
+  pendingDevice: { label: string; requestedAt: string } | null;
+  /** Device changes the member may still make alone; null without an access. */
+  deviceChangesLeft: number | null;
+}
+
+/** The member behind a QR code scanned at the desk. */
+export interface ScannedMember {
+  code: string;
+}
+
 export interface MemberCard {
   member: MemberView; activities: ActivityView[]; alertMessage: string | null; whatsappLink: string | null;
-  subscriptions: SubscriptionView[]; renewalStart: string;
+  subscriptions: SubscriptionView[]; renewalStart: string; portalAccess: PortalAccess;
 }
 
 export interface MemberPreview {

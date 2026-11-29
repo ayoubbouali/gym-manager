@@ -137,7 +137,7 @@ Un nouveau mot de passe est demandé à la **première connexion** : 8 caractèr
 
 Chaque compte peut avoir une **adresse e-mail**, saisie par l'ADMIN (Paramètres › Utilisateurs) ou par l'utilisateur lui-même (menu utilisateur › **Mon compte**).
 
-Sur la page de connexion, **Mot de passe oublié ?** demande l'identifiant et envoie à cette adresse un **mot de passe provisoire** :
+Sur la page de connexion du personnel (`/gestion`), **Mot de passe oublié ?** demande l'identifiant et envoie à cette adresse un **mot de passe provisoire** :
 
 - valable **30 minutes** ; il est stocké uniquement haché (BCrypt) ;
 - l'ancien mot de passe reste valable tant que le provisoire n'a pas servi (une connexion avec l'ancien annule le provisoire) ;
@@ -172,6 +172,52 @@ MAIL_FROM=club@mon-domaine.fr
 Les vraies variables d'environnement restent prioritaires sur ce fichier.
 
 Avec Docker, mettre ces variables dans `docker/.env` (fichier à ne pas versionner).
+
+## 4 ter. Deux espaces : gestion (`/gestion`) et espace adhérent (`/espace`)
+
+L'application a deux entrées, avec des sessions séparées que le serveur ne mélange jamais :
+
+| Espace | Connexion | Pour qui | API |
+| --- | --- | --- | --- |
+| **Gestion du club** | `/gestion` (identifiant + mot de passe) | le personnel (comptes de Paramètres › Utilisateurs) | `/api/**` sauf `/api/portal/**` |
+| **Espace adhérent** | `/connexion` (téléphone + mot de passe) | les adhérents dont le club a créé l'accès | `/api/portal/**` |
+
+- **Aucun lien ne mène à `/gestion`** : le personnel tape l'adresse (à mettre en favori). Le site public affiche un bouton **Espace adhérent** (en-tête et menu mobile) qui ouvre `/connexion`. Les autres adresses de la gestion (`/adherents`, `/fiche/A003`…) n'ont pas changé.
+- **Cloisonnement côté serveur** : une session adhérent n'atteint que `/api/portal/**` et `/api/public/**` (403 ailleurs) ; une session du personnel reçoit 403 sur `/api/portal/**`. Un adhérent ne lit que ses propres données (abonnements, reçus, photo), d'après sa session et jamais d'après un identifiant envoyé par le navigateur.
+- **Création de l'accès** : depuis la fiche adhérent (droit Adhérents ou Fiche adhérent), **Créer l'accès** génère un **code provisoire valable 72 h** (stocké haché) et ouvre WhatsApp avec un message pour l'adhérent : lien `https://<domaine>/connexion`, code et validité. **Renvoyer un code** en crée un nouveau ; l'ancien mot de passe reste valable tant que le code n'a pas servi. **Révoquer** supprime l'accès et ferme la session de l'adhérent à son prochain appel. Il n'y a ni inscription autonome, ni envoi par SMS ou e-mail.
+- **Téléphone** : l'adhérent se connecte avec le numéro de sa fiche, saisi dans n'importe quel format (`06 12 34 56 78`, `+212612345678`) : les numéros sont comparés en E.164, dans le pays du club. Deux adhérents ayant un accès ne peuvent pas partager le même numéro (409).
+- **Première connexion** : avec le code, puis choix d'un mot de passe (mêmes règles que pour le personnel). Mot de passe oublié : l'accueil renvoie un code.
+- **Limite de tentatives** (connexions du personnel et des adhérents) : après 5 échecs pour un même identifiant ou 20 pour une même adresse IP en 15 minutes, la connexion répond 429 « Trop de tentatives, réessayez dans quelques minutes ».
+- **Contenu de l'espace** (mobile d'abord, thème clair ou sombre partagé avec la gestion) : accueil (anneau des jours restants coloré selon l'état, date de fin, reste à payer, pack, sports, prochaine séance), abonnements (périodes, paiements, reçus PDF identiques à ceux de la gestion), bouton **Renouveler** (message WhatsApp pré-rempli vers le téléphone du club), carte de membre avec QR code dynamique (voir plus bas), planning de ses sports, activités à venir (« Je participe » envoie une demande WhatsApp : l'inscription reste faite par le club), profil (photo, téléphone, mot de passe, thème, déconnexion). Pas de paiement en ligne.
+- Les accès (`member_accounts`) ne font pas partie des sauvegardes, comme les comptes du personnel ; une restauration, une réinitialisation ou la suppression d'un adhérent supprime ses accès.
+
+### Une seule session et un appareil enregistré
+
+Comme dans les clubs à badge, un compte adhérent ne s'ouvre que sur un appareil à la fois, pour qu'il ne soit pas prêté.
+
+- **Une seule session** : chaque connexion réussie remplace les précédentes. L'autre appareil reçoit 401 `SESSION_REPLACED` à son appel suivant et revient à `/connexion` avec le message « Vous avez été déconnecté : votre compte est maintenant utilisé sur un autre appareil ».
+- **Appareil** : chaque navigateur reçoit à sa première connexion un cookie `GM_DEVICE` (aléatoire, HttpOnly, SameSite=Strict, chemin `/api/portal`, 400 jours). Le serveur n'en garde que le hachage SHA-256 (`member_devices`), avec un libellé tiré du navigateur (« iPhone · Safari »). Sur le web, un appareil est donc un **navigateur** : changer de navigateur, effacer ses données ou utiliser la navigation privée compte comme un nouvel appareil.
+- **Règle**, une fois le mot de passe (ou le code provisoire) vérifié : le premier appareil est enregistré ; un autre appareil le remplace si l'adhérent a encore son **changement libre** (1, puis 0) ; sinon la connexion est refusée (403 `DEVICE_APPROVAL_REQUIRED`, aucune session) et la demande est enregistrée — une seule par adhérent, la plus récente. L'ancien appareil est retiré : y revenir consomme aussi un changement. Un refus d'appareil ne compte pas dans la limite de tentatives ; un mauvais mot de passe, si.
+- **Autorisation par le club** : la fiche adhérent montre l'appareil enregistré (libellé, date, dernière connexion), le changement libre restant et la demande en attente. **Autoriser ce nouvel appareil** (droit Adhérents ou Fiche adhérent, `POST /api/members/{id}/portal-access/device-approval`) en fait l'appareil de l'adhérent, retire l'ancien, rend le changement libre et ferme les sessions ouvertes.
+- L'adhérent voit son appareil et son changement restant dans **Profil › Mon appareil**. **Renvoyer un code** ne touche ni à l'appareil ni au compteur ; **Révoquer** efface les appareils avec l'accès. Comme `member_accounts`, `member_devices` n'entre pas dans les sauvegardes.
+
+### QR code dynamique de la carte de membre et scan
+
+Comme chez Basic-Fit, le QR code de la carte change toutes les 5 secondes, pour qu'une capture d'écran ou un partage d'écran ne serve pas à quelqu'un d'autre.
+
+- **Jeton** : `GET /api/portal/qr` (session adhérent) renvoie `{ token, renewIn, validFor }` en millisecondes : `renewIn` jusqu'à la fin de la période de 5 s en cours, `validFor` jusqu'à ce que le serveur refuse le jeton (fin de la période suivante). Le jeton porte l'identifiant de l'adhérent et le numéro de la période de 5 s, signés en HMAC-SHA256 avec une clé tirée au démarrage du serveur (en mémoire, jamais envoyée au navigateur) et liés au jeton de session de l'adhérent. Rien n'est stocké ; un redémarrage du serveur invalide les QR codes affichés, la carte en redemande un à la période suivante.
+- **QR code** : il mène à `https://<domaine>/scan/<jeton>`. L'ancien QR code fixe `/fiche/<code>` n'est plus produit ; l'adresse `/fiche/<code>` reste celle de la fiche côté gestion.
+- **Scan par le club** : `/scan/<jeton>` (droit Adhérents ou Fiche adhérent, `GET /api/members/scan/{token}`) vérifie le jeton puis ouvre la fiche. Il est accepté pendant sa période et la suivante (au plus ~10 s), tant que la session qui l'a demandé est toujours celle de l'adhérent. Sinon (capture d'écran, jeton modifié, connexion sur un autre appareil depuis, accès révoqué) : 410 et la page « QR code expiré : demandez à l'adhérent de le présenter à nouveau », avec un bouton vers la liste des adhérents.
+- **Carte côté adhérent** : le recto invite à toucher la carte ; le QR code n'est qu'au verso, renouvelé à chaque fin de période du serveur (toutes les 5 s) tant que le verso est affiché, avec un anneau qui se vide sur 5 s. Il est masqué et plus aucun jeton n'est demandé quand la page passe en arrière-plan ou que la fenêtre perd le focus. Sans réseau : « QR code indisponible : vérifiez votre connexion », nouvel essai à la période suivante ; un QR code non remplacé à temps disparaît quand le serveur cesse de l'accepter. Le QR code est masqué à la perte du focus et revient au retour au premier plan ou au premier toucher dans la page.
+- **Limite du web** : un navigateur ne peut pas interdire une capture ou un partage d'écran. La protection repose sur la rotation de 5 s, le lien à la session et le masquage hors premier plan ; seule une application installable (Android/iOS) pourrait bloquer réellement le partage d'écran (voir § 9).
+
+### Scanner intégré (application du club)
+
+Scanné avec l'appareil photo du téléphone, le QR code s'ouvre dans le navigateur par défaut, où le responsable n'est souvent pas connecté : le code expire avant qu'il se connecte. L'application du club a donc son propre lecteur.
+
+- **Accès** : bouton « Scanner » dans la barre du haut et entrée « Scanner » du groupe Adhérents (droit Fiche adhérent) ; page `/scanner`. Ce n'est pas un droit à part : il suit Fiche adhérent dans l'édition des rôles.
+- **Caméra** : caméra arrière par défaut, bouton « Changer de caméra » s'il y en a plusieurs. La caméra est éteinte en quittant la page ou quand elle passe en arrière-plan, et rallumée au retour. Le navigateur n'y donne accès qu'en HTTPS (production) ou sur `localhost` ; sinon, comme en cas de permission refusée ou d'absence de caméra, un message l'explique.
+- **Lecture** : environ 6 images par seconde décodées par `jsqr` (chargé seulement sur cette page), cadre de visée au centre. Seule une adresse `/scan/<jeton>` du même site est acceptée : le jeton est vérifié comme pour `/scan/<jeton>` (`GET /api/members/scan/{token}`) puis la fiche s'ouvre, avec une courte vibration si l'appareil le permet. Un autre QR code affiche « Ce QR code n'est pas une carte de membre du club. », un jeton refusé le message du serveur ; le message reste 3 s, la lecture continue et le même contenu n'est pas renvoyé au serveur pendant ces 3 s.
 
 ## 5. Paiements, renouvellements et paie
 
@@ -215,6 +261,7 @@ Avec Docker, mettre ces variables dans `docker/.env` (fichier à ne pas versionn
 
 - `gym-manager-backend/src/test/java/.../rules/RulesTest.java` : **tests** des règles RG-PACK, RG-PRIX (avec et sans cumul), RG-FIN (fins de mois, années bissextiles), RG-JOURS, RG-STATUT, RG-ACTIF, RG-SITUATION (seuils paramétrés), RG-SALAIRE (fixe, commission au prix mensuel des adhérents en cours, jour limite d'inscription reporté au mois suivant, coachs multiples en part entière ou partagée, adhérent compté une seule fois), RG-MASSE, RG-CA (mois, trimestre, année, par sport), statut Payé / Partiel / Impayé, reste à payer, RG-RENOUV, RG-PURGE, RG-CHARGE (mois dus d'une charge permanente) et RG-INSCR (tranches d'âge, taux de renouvellement).
 - `gym-manager-backend/src/test/java/.../AcceptanceTest.java` : **41 tests** (dont la sauvegarde, la restauration à l'identique, les sauvegardes refusées et la réinitialisation) de bout en bout de l'API sur les données du seed, avec la date du jour figée au 18/11/2026, sur un PostgreSQL 17 lancé par Testcontainers (Docker requis). Ils couvrent les critères 2 à 7, 9 et 10 de la section 12, les validations et les activités complètes, ainsi que les paiements partiels, les reçus PDF, les modifications et annulations, les renouvellements, l'adhérent sans abonnement, la paie, les droits de l'ACCUEIL, ainsi que le mot de passe oublié (réponse identique, expiration, remplacement de l'ancien mot de passe, limites de fréquence, envoi non configuré ou en échec) l'adresse e-mail (unique), le téléphone et la photo des comptes, et les rôles personnalisés.
+- `gym-manager-backend/src/test/java/.../PortalTest.java` : espace adhérent (première connexion avec le code, code expiré, limite de tentatives, accès révoqué ou adhérent supprimé, cloisonnement dans les deux sens, reçus d'un autre adhérent, accès créé deux fois, unicité du téléphone, photo).
 - `gym-manager-frontend/src/**/*.spec.ts` : formats français, recherche sans accents, tri, filtres et pagination des tableaux.
 
 ## 7. Organisation du code
@@ -236,6 +283,8 @@ gym-manager-frontend/src/app/
   shared/    tableau triable/paginé, sélection multiple avec recherche, modales, badges, graphiques
   layout/    menu latéral + en-tête
   pages/     une page par écran (11 pages + connexion)
+  site/      site vitrine public
+  portal/    espace adhérent (/espace) : routes, session, coque à onglets, pages
 ```
 
 Principales routes de l'API : `/api/payments` (+ `/{id}/receipt.pdf`), `/api/members/{id}/renew`, `/api/payroll` (+ `/payments/{id}/receipt.pdf`), `/api/members`, `/api/packs`, `/api/discounts`, `/api/durations`, `/api/sports`, `/api/staff`, `/api/activities`, `/api/registrations`, `/api/alerts`, `/api/dashboard`, `/api/stats`, `/api/settings`, `/api/users`, `/api/functions`, `/api/config`, `/api/auth/*`.
@@ -276,4 +325,4 @@ Pour chaque point que le cahier des charges ne tranche pas, la règle la plus si
 
 ## 9. Suite possible : application mobile
 
-L'API REST est indépendante de l'interface. Une application mobile (Ionic/Capacitor avec Angular, ou native) pourra la réutiliser telle quelle. Il faudrait seulement ajouter une authentification par jeton (JWT) à côté de la session actuelle.
+L'API REST est indépendante de l'interface. Une application mobile (Ionic/Capacitor avec Angular, ou native) pourra la réutiliser telle quelle. Il faudrait seulement ajouter une authentification par jeton (JWT) à côté de la session actuelle. Une telle application pourrait aussi interdire les captures et le partage d'écran pendant l'affichage du QR code de la carte de membre (`FLAG_SECURE` sur Android, masquage à la capture sur iOS), ce que le web ne permet pas.

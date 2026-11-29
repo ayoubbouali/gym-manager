@@ -1,0 +1,60 @@
+.gm-portal .p-phone {
+  position: relative;
+
+  .p-phone-row {
+    display: flex; align-items: stretch; min-height: 50px; border-radius: 14px; border: 1px solid var(--p-line-2);
+    background: var(--p-surface-2); transition: border-color 0.2s, box-shadow 0.2s;
+    &:focus-within { border-color: var(--p-hot-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-hot-2) 18%, transparent); }
+    input {
+      flex: 1; min-width: 0; min-height: 0; border: 0; background: transparent; box-shadow: none; padding: 0 16px 0 12px;
+      font-size: 16px; letter-spacing: 0.02em;
+      &:focus { box-shadow: none; }
+    }
+  }
+
+  .p-phone-country {
+    display: inline-flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; border: 0; border-right: 1px solid var(--p-line-2);
+    border-radius: 14px 0 0 14px; background: transparent; cursor: pointer; font-weight: 650; font-size: 15px;
+    transition: background 0.2s;
+    &:hover { background: var(--p-surface-2); }
+    &:focus-visible { outline-offset: -3px; }
+  }
+  .p-phone-dial { font-variant-numeric: tabular-nums; }
+  .p-phone-chevron { color: var(--p-muted); transition: transform 0.25s var(--p-ease); }
+  &.open .p-phone-chevron { transform: rotate(180deg); }
+
+  .fi {
+    width: 22px; height: 16px; line-height: 16px; border-radius: 3px; flex: none;
+    box-shadow: 0 0 0 1px var(--p-line-2); background-size: cover;
+  }
+
+  .p-phone-panel {
+    position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 8px); padding: 8px; border-radius: 18px;
+    border: 1px solid var(--p-line-2); background: light-dark(rgba(255, 255, 255, 0.96), rgba(22, 22, 28, 0.96));
+    backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45); animation: p-phone-in 0.22s var(--p-ease);
+  }
+  .p-phone-search {
+    display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 6px; border-radius: 12px;
+    background: var(--p-surface-2); color: var(--p-muted);
+    input {
+      flex: 1; min-width: 0; min-height: 42px; border: 0; background: transparent; padding: 0; font-size: 15px; color: var(--p-ink);
+      &:focus { box-shadow: none; }
+    }
+  }
+  .p-phone-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+  .p-phone-opt {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 10px;
+    background: transparent; cursor: pointer; text-align: left; font-size: 15px;
+    &:hover, &:focus-visible { background: var(--p-surface-2); outline: none; }
+    &.on { background: color-mix(in srgb, var(--p-hot-2) 14%, transparent); font-weight: 650; }
+  }
+  .p-phone-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-phone-code { color: var(--p-muted); font-variant-numeric: tabular-nums; }
+  .p-phone-empty { padding: 14px 12px; color: var(--p-muted); font-size: 14px; text-align: center; }
+}
+
+@keyframes p-phone-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}

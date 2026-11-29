@@ -2,6 +2,7 @@ package com.gymmanager.gym.web;
 
 import com.gymmanager.gym.common.ApiException;
 import com.gymmanager.gym.common.FileStorage;
+import com.gymmanager.gym.security.LoginThrottle;
 import com.gymmanager.gym.security.PasswordResetService;
 import com.gymmanager.gym.security.UserService;
 import com.gymmanager.gym.security.UserService.UserView;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -37,6 +39,7 @@ public class AuthController {
     private final UserService users;
     private final PasswordResetService passwordReset;
     private final FileStorage files;
+    private final LoginThrottle throttle;
 
     @PostMapping("/login")
     public UserView login(@RequestBody LoginRequest r, HttpServletRequest req, HttpServletResponse res) {
@@ -44,21 +47,10 @@ public class AuthController {
             throw ApiException.badRequest("Saisissez votre identifiant et votre mot de passe.");
         }
         String username = r.username().trim();
-        Authentication auth;
-        try {
-            auth = authenticate(username, r.password());
-            passwordReset.clearPending(auth.getName());
-        } catch (BadCredentialsException e) {
-            // emailed temporary password: promoted to the current password, then the normal login runs
-            if (!passwordReset.consumeTemp(username, r.password())) throw badCredentials();
-            try {
-                auth = authenticate(username, r.password());
-            } catch (AuthenticationException e2) {
-                throw badCredentials();
-            }
-        } catch (AuthenticationException e) {
-            throw badCredentials();
-        }
+        String identifier = "staff:" + username.toLowerCase(Locale.ROOT);
+        LoginThrottle.Attempt attempt = throttle.acquire(identifier, req.getRemoteAddr());
+        Authentication auth = authenticateOrTemp(username, r.password());
+        throttle.success(attempt);
         HttpSession old = req.getSession(false);
         if (old != null) old.invalidate();
         req.getSession(true); // new session id (protection against session fixation)
@@ -67,6 +59,25 @@ public class AuthController {
         SecurityContextHolder.setContext(ctx);
         contextRepository.saveContext(ctx, req, res);
         return users.byUsername(auth.getName());
+    }
+
+    private Authentication authenticateOrTemp(String username, String password) {
+        Authentication auth;
+        try {
+            auth = authenticate(username, password);
+            passwordReset.clearPending(auth.getName());
+        } catch (BadCredentialsException e) {
+            // emailed temporary password: promoted to the current password, then the normal login runs
+            if (!passwordReset.consumeTemp(username, password)) throw badCredentials();
+            try {
+                auth = authenticate(username, password);
+            } catch (AuthenticationException e2) {
+                throw badCredentials();
+            }
+        } catch (AuthenticationException e) {
+            throw badCredentials();
+        }
+        return auth;
     }
 
     private Authentication authenticate(String username, String password) {

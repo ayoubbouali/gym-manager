@@ -18,7 +18,7 @@ import { errorMessage } from '../../core/notify.service';
         @if (message()) {
           <p class="note" role="status">{{ message() }}</p>
           <p class="muted">Connectez-vous avec le mot de passe provisoire reçu : vous choisirez ensuite un nouveau mot de passe. Votre mot de passe actuel reste valable entre-temps.</p>
-          <a mat-flat-button class="w-full big" routerLink="/connexion">Retour à la connexion</a>
+          <a mat-flat-button class="w-full big" routerLink="/gestion">Retour à la connexion</a>
         } @else {
           <p class="muted">Saisissez votre identifiant : un mot de passe provisoire sera envoyé à l'adresse e-mail de votre compte.</p>
           <mat-form-field appearance="outline" class="w-full">
@@ -27,7 +27,7 @@ import { errorMessage } from '../../core/notify.service';
           </mat-form-field>
           @if (error()) {<p class="form-error" role="alert">{{ error() }}</p>}
           <button mat-flat-button class="w-full big" type="submit" [disabled]="busy()">Envoyer un mot de passe provisoire</button>
-          <a class="auth-link back" routerLink="/connexion">Retour à la connexion</a>
+          <a class="auth-link back" routerLink="/gestion">Retour à la connexion</a>
         }
       </form>
     </div>

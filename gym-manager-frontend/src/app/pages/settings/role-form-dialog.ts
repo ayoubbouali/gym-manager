@@ -13,9 +13,9 @@ import { Permission, UserRoleView } from '../../core/models';
 import { errorMessage } from '../../core/notify.service';
 import { NAV, WRITE_RIGHTS } from '../../layout/nav';
 
-/** Menu pages a role may be granted, in menu order (Accueil is open to everyone). */
+/** Menu pages a role may be granted, in menu order (Accueil is open to everyone); an entry sharing an earlier one's permission (Scanner) is not a right of its own. */
 export const PAGE_RIGHTS = NAV.flatMap((g) => g.items)
-  .filter((i) => !!i.permission)
+  .filter((i, index, all) => !!i.permission && all.findIndex((o) => o.permission === i.permission) === index)
   .map((i) => ({ permission: i.permission!, label: i.label }));
 
 /** "8 pages · 1 droit" style summary of a role's permissions. */

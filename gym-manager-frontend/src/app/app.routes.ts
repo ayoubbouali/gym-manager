@@ -19,6 +19,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.DashboardPage), data: { title: 'Tableau de bord' } },
       { path: 'adherents', canActivate: [can('MEMBERS')], loadComponent: () => import('./pages/members/members-page').then((m) => m.MembersPage), data: { title: 'Adhérents' } },
       { path: 'fiche', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/member-card-page').then((m) => m.MemberCardPage), data: { title: 'Fiche adhérent' } },
+      { path: 'scanner', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/scanner-page').then((m) => m.ScannerPage), data: { title: 'Scanner' } },
       { path: 'scan/:token', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/scan-page').then((m) => m.ScanPage), data: { title: 'Scan de carte' } },
       { path: 'fiche/:code', canActivate: [can('MEMBER_CARD')], loadComponent: () => import('./pages/members/member-card-page').then((m) => m.MemberCardPage), data: { title: 'Fiche adhérent' } },
       { path: 'packs', canActivate: [can('PACKS')], loadComponent: () => import('./pages/packs/packs-page').then((m) => m.PacksPage), data: { title: "Packs d'abonnement" } },

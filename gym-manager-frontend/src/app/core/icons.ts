@@ -1,4 +1,4 @@
-import { AlarmClock, ArrowRight, BadgePercent, Ban, Banknote, BellRing, Briefcase, CalendarClock, CalendarDays, CalendarRange, Camera, ChartColumn, Clock, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, CircleAlert, CircleCheck, Columns3, CreditCard, Database, Download, Dumbbell, EllipsisVertical, Eye, EyeOff, FileText, FunnelX, HandCoins, History, Hourglass, House, IdCard, Info, KeyRound, Landmark, Lock, LogOut, Mail, MapPin, Menu, MessageCircle, Moon, Pencil, Phone, Plus, Power, QrCode, Receipt, RefreshCw, RotateCcw, Search, Settings, ShieldCheck, ShoppingBag, Smartphone, Sparkles, StickyNote, Sun, Ticket, Trash2, TrendingDown, TrendingUp, TriangleAlert, Upload, UserMinus, UserPlus, UserRound, Users, Wallet, X, Zap } from 'lucide-angular';
+import { AlarmClock, ArrowRight, BadgePercent, Ban, Banknote, BellRing, Briefcase, CalendarClock, CalendarDays, CalendarRange, Camera, ChartColumn, Clock, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, CircleAlert, CircleCheck, Columns3, CreditCard, Database, Download, Dumbbell, EllipsisVertical, Eye, EyeOff, FileText, FunnelX, HandCoins, History, Hourglass, House, IdCard, Info, KeyRound, Landmark, Lock, LogOut, Mail, MapPin, Menu, MessageCircle, Moon, Pencil, Phone, Plus, Power, QrCode, Receipt, RefreshCw, RotateCcw, ScanQrCode, Search, Settings, ShieldCheck, ShoppingBag, Smartphone, Sparkles, StickyNote, Sun, SwitchCamera, Ticket, Trash2, TrendingDown, TrendingUp, TriangleAlert, Upload, UserMinus, UserPlus, UserRound, Users, Wallet, X, Zap } from 'lucide-angular';
 
 /** Icons available through <lucide-icon name="kebab-case-name" />. */
 export const APP_ICONS = {
@@ -56,6 +56,7 @@ export const APP_ICONS = {
   Receipt,
   RefreshCw,
   RotateCcw,
+  ScanQrCode,
   Search,
   Settings,
   ShieldCheck,
@@ -64,6 +65,7 @@ export const APP_ICONS = {
   Sparkles,
   StickyNote,
   Sun,
+  SwitchCamera,
   Ticket,
   Trash2,
   TrendingDown,

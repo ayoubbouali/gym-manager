@@ -40,6 +40,11 @@ import { visibleNav } from './nav';
           <button class="icon-btn only-mobile" (click)="menuOpen.set(true)" aria-label="Ouvrir le menu"><lucide-icon name="menu" /></button>
           <h1>{{ title() }}</h1>
           <span class="grow"></span>
+          @if (auth.can('MEMBER_CARD')) {
+            <a class="icon-btn scan-btn" routerLink="/scanner" matTooltip="Scanner une carte de membre" aria-label="Scanner">
+              <lucide-icon name="scan-qr-code" [size]="18" />
+            </a>
+          }
           <button class="icon-btn" (click)="toggleTheme()" [matTooltip]="dark() ? 'Thème clair' : 'Thème sombre'" [attr.aria-label]="dark() ? 'Activer le thème clair' : 'Activer le thème sombre'">
             <lucide-icon [name]="dark() ? 'sun' : 'moon'" [size]="18" />
           </button>

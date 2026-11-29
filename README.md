@@ -211,6 +211,14 @@ Comme chez Basic-Fit, le QR code de la carte change toutes les 5 secondes, pour 
 - **Carte côté adhérent** : le recto invite à toucher la carte ; le QR code n'est qu'au verso, renouvelé à chaque fin de période du serveur (toutes les 5 s) tant que le verso est affiché, avec un anneau qui se vide sur 5 s. Il est masqué et plus aucun jeton n'est demandé quand la page passe en arrière-plan ou que la fenêtre perd le focus. Sans réseau : « QR code indisponible : vérifiez votre connexion », nouvel essai à la période suivante ; un QR code non remplacé à temps disparaît quand le serveur cesse de l'accepter. Le QR code est masqué à la perte du focus et revient au retour au premier plan ou au premier toucher dans la page.
 - **Limite du web** : un navigateur ne peut pas interdire une capture ou un partage d'écran. La protection repose sur la rotation de 5 s, le lien à la session et le masquage hors premier plan ; seule une application installable (Android/iOS) pourrait bloquer réellement le partage d'écran (voir § 9).
 
+### Scanner intégré (application du club)
+
+Scanné avec l'appareil photo du téléphone, le QR code s'ouvre dans le navigateur par défaut, où le responsable n'est souvent pas connecté : le code expire avant qu'il se connecte. L'application du club a donc son propre lecteur.
+
+- **Accès** : bouton « Scanner » dans la barre du haut et entrée « Scanner » du groupe Adhérents (droit Fiche adhérent) ; page `/scanner`. Ce n'est pas un droit à part : il suit Fiche adhérent dans l'édition des rôles.
+- **Caméra** : caméra arrière par défaut, bouton « Changer de caméra » s'il y en a plusieurs. La caméra est éteinte en quittant la page ou quand elle passe en arrière-plan, et rallumée au retour. Le navigateur n'y donne accès qu'en HTTPS (production) ou sur `localhost` ; sinon, comme en cas de permission refusée ou d'absence de caméra, un message l'explique.
+- **Lecture** : environ 6 images par seconde décodées par `jsqr` (chargé seulement sur cette page), cadre de visée au centre. Seule une adresse `/scan/<jeton>` du même site est acceptée : le jeton est vérifié comme pour `/scan/<jeton>` (`GET /api/members/scan/{token}`) puis la fiche s'ouvre, avec une courte vibration si l'appareil le permet. Un autre QR code affiche « Ce QR code n'est pas une carte de membre du club. », un jeton refusé le message du serveur ; le message reste 3 s, la lecture continue et le même contenu n'est pas renvoyé au serveur pendant ces 3 s.
+
 ## 5. Paiements, renouvellements et paie
 
 - **Encaisser** (fiche adhérent) : montant (paiement partiel possible), mode (espèces, carte bancaire, virement), date, note. Chaque paiement reçoit un **reçu numéroté** `REC-AAAA-NNNN`, avec une numérotation qui repart à 1 chaque année et n'est jamais réutilisée. Le reçu est un PDF A5 aux couleurs du club.

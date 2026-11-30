@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
 import { FrDateTimePipe, formatDateTime } from '../../core/format';
 import { Reveal } from '../../site/motion';
@@ -77,14 +77,21 @@ export class PortalActivitiesPage {
   protected readonly past = computed(() => this.mine().filter((a) => a.past));
 
   constructor() {
-    this.portal.site().then(
-      (d) => {
-        this.club.set(d.club);
-        this.events.set(d.events);
-      },
-      () => this.failed.set(true),
-    );
-    this.portal.activities().then((a) => this.mine.set(a), () => undefined);
+    // loaded again each time the club changes something (an activity, a registration)
+    effect(() => {
+      this.portal.changes();
+      untracked(() => {
+        this.portal.site().then(
+          (d) => {
+            this.club.set(d.club);
+            this.events.set(d.events);
+            this.failed.set(false);
+          },
+          () => this.failed.set(!this.events()),
+        );
+        this.portal.activities().then((a) => this.mine.set(a), () => undefined);
+      });
+    });
   }
 
   protected join(e: SiteEvent): string | null {

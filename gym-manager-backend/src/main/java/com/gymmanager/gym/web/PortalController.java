@@ -3,7 +3,6 @@ package com.gymmanager.gym.web;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.gymmanager.gym.common.ApiException;
 import com.gymmanager.gym.common.FileStorage;
-import com.gymmanager.gym.domain.MemberAccount;
 import com.gymmanager.gym.rules.Rules;
 import com.gymmanager.gym.security.MemberAuthentication;
 import com.gymmanager.gym.security.MemberQrService;
@@ -15,7 +14,6 @@ import com.gymmanager.gym.service.PdfService;
 import com.gymmanager.gym.service.Views.MemberView;
 import com.gymmanager.gym.service.Views.PaymentView;
 import com.gymmanager.gym.service.Views.SubscriptionView;
-import com.gymmanager.gym.settings.ClubConfig;
 import com.gymmanager.gym.web.dto.Requests.ChangePasswordRequest;
 import com.gymmanager.gym.web.dto.Requests.PortalLoginRequest;
 import jakarta.servlet.http.Cookie;
@@ -25,7 +23,9 @@ import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -34,6 +34,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -61,6 +62,8 @@ public class PortalController {
     private final PdfService pdf;
     private final FileStorage files;
     private final MemberQrService qr;
+    private final PortalViews views;
+    private final PortalLiveService live;
 
     /**
      * {@code member}: the same computed view as the staff's member card, without the staff's notes.
@@ -133,6 +136,19 @@ public class PortalController {
         return me(memberId());
     }
 
+    /**
+     * Announces each change the club makes to what this member sees (payment, period, schedule…), so that open
+     * pages reload it; an "ended" event tells the page its session was closed.
+     */
+    @GetMapping(path = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> events() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!(auth instanceof MemberAuthentication member)) throw sessionExpired();
+        // tells a buffering reverse proxy to forward each event as soon as it is written
+        return ResponseEntity.ok().header("X-Accel-Buffering", "no").cacheControl(CacheControl.noStore())
+                .body(live.subscribe(member.getMemberId(), member.getSessionToken()));
+    }
+
     /** A fresh token for the QR code, bound to this session: the club's scan opens the card while it is the member's current one. */
     @GetMapping("/qr")
     public MyQr qr() {
@@ -151,9 +167,7 @@ public class PortalController {
 
     @GetMapping("/subscriptions")
     public List<MySubscription> subscriptions() {
-        Long id = memberId();
-        return state.load().subscriptions().stream().filter(s -> s.memberId().equals(id))
-                .sorted((a, b) -> b.startDate().compareTo(a.startDate())).map(MySubscription::of).toList();
+        return views.subscriptions(memberId(), state.load());
     }
 
     /** Only a receipt of the member's own, not cancelled payments; any other id is "not found". */
@@ -189,27 +203,11 @@ public class PortalController {
     /** The activities the member is registered to, past ones included. */
     @GetMapping("/activities")
     public List<MyActivity> activities() {
-        Long id = memberId();
-        ClubState st = state.load();
-        MemberView m = st.member(id).orElseThrow(() -> ApiException.notFound("Adhérent introuvable."));
-        return st.activities().stream().filter(a -> m.activityIds().contains(a.id()))
-                .sorted((a, b) -> b.startsAt().compareTo(a.startsAt()))
-                .map(a -> new MyActivity(a.id(), a.name(), a.startsAt(), a.location(), a.past())).toList();
+        return views.activities(memberId(), state.load());
     }
 
     private PortalMe me(Long memberId) {
-        ClubState st = state.load();
-        MemberView m = st.member(memberId).orElseThrow(PortalController::sessionExpired);
-        MemberAccount a = accounts.account(memberId);
-        if (a == null) throw sessionExpired();
-        ClubConfig cfg = st.cfg();
-        String pack = m.pack() == null ? "" : " « " + m.pack().name() + " »";
-        String renewal = "Bonjour, je suis " + m.fullName() + " (adhérent " + m.code() + "). Je souhaite renouveler mon abonnement" + pack + ".";
-        String whatsapp = cfg.clubPhone() == null || cfg.clubPhone().isBlank() ? null : Rules.whatsappLink(cfg.dialCode(), cfg.clubPhone(), renewal);
-        PortalAccountService.DeviceInfo device = accounts.access(memberId).device();
-        return new PortalMe(m.id(), m.code(), m.firstName(), m.lastName(), m.phone(), m.hasPhoto(), a.isMustChangePassword(),
-                cfg.clubName(), cfg.currency(), st.today(), m, whatsapp,
-                device == null ? null : new MyDevice(device.label(), device.since(), a.getDeviceChangesLeft()));
+        return views.me(memberId, state.load());
     }
 
     /** The browser's GM_DEVICE cookie, set when missing (or unreadable) so that it is known at its next sign-in. */
@@ -246,7 +244,7 @@ public class PortalController {
         return browser == null ? device : device + " · " + browser;
     }
 
-    private static ApiException sessionExpired() {
+    static ApiException sessionExpired() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "Votre session a expiré, veuillez vous reconnecter.", null, "UNAUTHENTICATED");
     }
 

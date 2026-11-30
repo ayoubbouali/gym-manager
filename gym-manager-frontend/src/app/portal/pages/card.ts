@@ -132,10 +132,11 @@ export class PortalCardPage {
   private expiry?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    this.portal.site().then(
-      (d) => this.logo.set(logoUrl(d.club)),
-      () => undefined,
-    );
+    // the club may replace its logo while the card is shown
+    effect(() => {
+      this.portal.changes();
+      untracked(() => this.portal.site().then((d) => this.logo.set(logoUrl(d.club)), () => undefined));
+    });
     const win = this.doc.defaultView;
     // starts from visibility only: a window may have no focus at load (in-app browsers) and a tap does not fire `focus`
     const update = () => this.foreground.set(this.doc.visibilityState !== 'hidden');

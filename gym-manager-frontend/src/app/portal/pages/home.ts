@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { FrDatePipe, MEMBER_STATE_LABELS } from '../../core/format';
@@ -40,13 +40,19 @@ export class PortalHomePage {
 
   constructor() {
     this.portal.refresh().catch(() => undefined);
-    this.portal
-      .site()
-      .then((d) => {
-        const mine = d.sports.filter((s) => this.member().sportIds.includes(s.id));
-        this.next.set(nextSession(sessions(mine)));
-        this.upcoming.set(d.events);
-      })
-      .catch(() => undefined);
+    // the session is kept current by the portal stream; the schedule is loaded again with each change
+    effect(() => {
+      this.portal.changes();
+      untracked(() =>
+        this.portal
+          .site()
+          .then((d) => {
+            const mine = d.sports.filter((s) => this.member().sportIds.includes(s.id));
+            this.next.set(nextSession(sessions(mine)));
+            this.upcoming.set(d.events);
+          })
+          .catch(() => undefined),
+      );
+    });
   }
 }

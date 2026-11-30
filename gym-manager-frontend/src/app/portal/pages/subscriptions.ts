@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
 import { FrDatePipe, PAYMENT_STATUS_LABELS, openPdf } from '../../core/format';
 import { Reveal } from '../../site/motion';
@@ -79,10 +79,19 @@ export class PortalSubscriptionsPage {
   protected readonly tone = STATUS_TONE;
 
   constructor() {
-    this.portal.subscriptions().then(
-      (list) => this.periods.set(list),
-      () => this.failed.set(true),
-    );
+    // loaded again each time the club changes something (a payment, a period)
+    effect(() => {
+      this.portal.changes();
+      untracked(() =>
+        this.portal.subscriptions().then(
+          (list) => {
+            this.periods.set(list);
+            this.failed.set(false);
+          },
+          () => this.failed.set(!this.periods()),
+        ),
+      );
+    });
   }
 
   protected receipt(p: MyPayment): void {

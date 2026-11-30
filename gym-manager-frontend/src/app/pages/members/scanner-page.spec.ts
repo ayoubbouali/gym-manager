@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiService } from '../../core/api.service';
 import { APP_ICONS } from '../../core/icons';
 import { MemberView } from '../../core/models';
-import { scannedMember } from './scan-verdict.spec';
+import { scannedMember } from './scan-verdict.testing';
 import { CAMERA, Camera, GRANTED_MS, NOT_A_CARD, NO_CAMERA, QR_READER, READER_FAILED, REFUSED_MS, ScannerPage, cameraProblem, tokenFromQr } from './scanner-page';
 
 const ORIGIN = 'https://club.example';

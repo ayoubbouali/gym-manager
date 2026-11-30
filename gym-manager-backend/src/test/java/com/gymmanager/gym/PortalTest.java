@@ -20,6 +20,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -45,6 +46,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Member area: sign-in, access managed from the member card, and the separation from the staff application. */
@@ -525,6 +527,41 @@ class PortalTest {
         call(null, post("/api/portal/login").cookie(device('a')).header(HttpHeaders.USER_AGENT,
                         "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"),
                 Map.of("phone", "0646913810", "password", temp)).andExpect(jsonPath("$.device.label").value("Téléphone Android · Chrome"));
+    }
+
+    // ------------------------------------------------------------------ live updates
+
+    /** Events of a type received so far on an open stream, waiting up to 3 s for {@code expected} of them. */
+    int events(MvcResult stream, String name, int expected) throws Exception {
+        long until = System.currentTimeMillis() + 3000;
+        int n;
+        do {
+            n = stream.getResponse().getContentAsString().split("event:" + name + "\n", -1).length - 1;
+            if (n >= expected) return n;
+            Thread.sleep(50);
+        } while (System.currentTimeMillis() < until);
+        return n;
+    }
+
+    @Test
+    @DisplayName("Espace adhérent en direct : un paiement saisi par le club est signalé à l'adhérent seulement, la révocation ferme le flux")
+    void liveUpdates() throws Exception {
+        String phone = "0646913810";
+        long id = memberId(memberCode(phone));
+        MockHttpSession s = memberWithPassword(phone, id, "Adherent2026");
+        MvcResult stream = call(s, get("/api/portal/events"), null).andExpect(request().asyncStarted()).andReturn();
+        assertThat(events(stream, "portal", 1)).as("version initiale").isEqualTo(1);
+
+        long other = memberId(memberCode(phoneWhere("@.phone != '" + phone + "' && @.subscriptionId")));
+        call(admin, post("/api/payments"), Map.of("memberId", other, "amount", 1, "method", "ESPECES")).andExpect(status().isOk());
+        Thread.sleep(1500);
+        assertThat(events(stream, "portal", 1)).as("paiement d'un autre adhérent").isEqualTo(1);
+
+        call(admin, post("/api/payments"), Map.of("memberId", id, "amount", 1, "method", "ESPECES")).andExpect(status().isOk());
+        assertThat(events(stream, "portal", 2)).as("paiement de l'adhérent").isEqualTo(2);
+
+        call(admin, delete("/api/members/" + id + "/portal-access"), null).andExpect(status().isNoContent());
+        assertThat(events(stream, "ended", 1)).as("accès révoqué").isEqualTo(1);
     }
 
     // ------------------------------------------------------------------ dynamic QR code

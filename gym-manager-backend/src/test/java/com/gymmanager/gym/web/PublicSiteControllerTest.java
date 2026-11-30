@@ -108,10 +108,11 @@ class PublicSiteControllerTest {
     }
 
     @Test
-    @DisplayName("Seule une écriture réussie de l'administration fait recalculer le site")
+    @DisplayName("Seule une écriture réussie de l'administration fait recalculer le site et l'espace adhérent")
     void onlySuccessfulWritesRefresh() {
         PublicSiteService feed = mock(PublicSiteService.class);
-        SiteChangeInterceptor interceptor = new SiteChangeInterceptor(feed);
+        PortalLiveService portal = mock(PortalLiveService.class);
+        SiteChangeInterceptor interceptor = new SiteChangeInterceptor(feed, portal);
         MockHttpServletResponse ok = new MockHttpServletResponse();
         MockHttpServletResponse rejected = new MockHttpServletResponse();
         rejected.setStatus(400);
@@ -119,8 +120,10 @@ class PublicSiteControllerTest {
         interceptor.afterCompletion(new MockHttpServletRequest("GET", "/api/sports"), ok, null, null);
         interceptor.afterCompletion(new MockHttpServletRequest("PUT", "/api/sports/1"), rejected, null, null);
         verify(feed, never()).changed();
+        verify(portal, never()).changed();
 
         interceptor.afterCompletion(new MockHttpServletRequest("PUT", "/api/sports/1"), ok, null, null);
         verify(feed).changed();
+        verify(portal).changed();
     }
 }

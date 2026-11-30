@@ -36,6 +36,7 @@ describe('carte de membre', () => {
           provide: PortalAuthService,
           useValue: {
             me,
+            changes: signal(0),
             photoUrl: signal<string | null>(null),
             site: vi.fn().mockResolvedValue({ club: { name: 'Club Test', hasLogo: true, logoVersion: 3 } }),
             qr,

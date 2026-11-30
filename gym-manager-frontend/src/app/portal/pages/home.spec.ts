@@ -37,6 +37,7 @@ describe('accueil de l’espace adhérent', () => {
           provide: PortalAuthService,
           useValue: {
             me,
+            changes: signal(0),
             photoUrl,
             refresh: vi.fn().mockResolvedValue(undefined),
             site: vi.fn().mockResolvedValue({ sports: [], events: [] }),

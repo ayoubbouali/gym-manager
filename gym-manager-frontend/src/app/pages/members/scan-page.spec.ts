@@ -8,7 +8,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { APP_ICONS } from '../../core/icons';
 import { ScanPage } from './scan-page';
-import { scannedMember } from './scan-verdict.spec';
+import { scannedMember } from './scan-verdict.testing';
 
 describe('scan du QR code d’une carte de membre', () => {
   let api: Record<string, ReturnType<typeof vi.fn>>;

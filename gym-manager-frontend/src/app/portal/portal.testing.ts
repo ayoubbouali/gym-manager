@@ -4,7 +4,7 @@ import { PortalMe } from './portal.models';
 /** A signed-in member for the member area specs. */
 export function portalMe(over: Partial<MemberView> = {}, me: Partial<PortalMe> = {}): PortalMe {
   const member = {
-    id: 7, code: 'A007', lastName: 'Bennani', firstName: 'Sara', phone: '0646913810', birthDate: null,
+    id: 7, code: 'A007', lastName: 'Bennani', firstName: 'Sara', phone: '0646913810', birthDate: null, cin: null,
     registrationDate: '2026-05-08', sportIds: [2], sports: [{ id: 2, code: 'SP02', name: 'Aérobic', color: '#e87ba4', active: true }],
     subscriptionId: 3, periodStart: '2026-11-08', periodCount: 2, packId: 4,
     pack: { id: 4, code: 'P04', name: 'Aérobic - Trimestriel', active: true, months: 3, total: 600 },

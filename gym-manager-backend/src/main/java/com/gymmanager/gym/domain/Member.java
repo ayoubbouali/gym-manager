@@ -21,6 +21,8 @@ public class Member {
     private String firstName;
     private String phone;
     private LocalDate birthDate;
+    /** National identity card number, normalized (upper case, no spaces); null when not given. */
+    private String cin;
     /** First registration at the club. Subscription periods (renewals) are in {@link Subscription}. */
     private LocalDate registrationDate;
 

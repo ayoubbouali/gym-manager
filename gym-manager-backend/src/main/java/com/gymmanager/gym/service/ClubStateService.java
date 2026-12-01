@@ -162,7 +162,7 @@ public class ClubStateService {
             Rules.Coverage coverage = Rules.coverage(periods.stream().map(x -> span(x, paidBySub)).toList(), today);
             Rules.MemberComputed c = Rules.computeMember(coverage, cur.getAmount(), totalDue, totalPaid, m.isActive(), cfg.pricing());
             return new MemberView(m.getId(), m.getCode(), m.getLastName(), m.getFirstName(), m.getPhone(),
-                    m.getBirthDate(), m.getRegistrationDate(), sportIds,
+                    m.getBirthDate(), m.getCin(), m.getRegistrationDate(), sportIds,
                     sportIds.stream().map(sportRef).filter(Objects::nonNull).toList(),
                     cur.getId(), cur.getStartDate(), periods.size(),
                     pack.id(), new PackRef(pack.id(), pack.code(), pack.name(), pack.active(), cur.getMonths(), pack.total()),
@@ -290,7 +290,7 @@ public class ClubStateService {
                                                   Map<Long, List<Long>> activitiesByMember, MemberServices services) {
         BigDecimal paid = services.paid().setScale(2, RoundingMode.HALF_UP);
         return new MemberView(m.getId(), m.getCode(), m.getLastName(), m.getFirstName(), m.getPhone(),
-                m.getBirthDate(), m.getRegistrationDate(), sportIds,
+                m.getBirthDate(), m.getCin(), m.getRegistrationDate(), sportIds,
                 sportIds.stream().map(sportRef).filter(Objects::nonNull).toList(),
                 null, null, 0, null, null, null, null, null, m.getInsurance(), m.getPhoto() != null, m.getNotes(), m.isActive(),
                 activitiesByMember.getOrDefault(m.getId(), List.of()),

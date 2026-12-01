@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -59,6 +60,7 @@ public class MemberService {
         if (r.birthDate() != null && r.birthDate().isAfter(cfg.today())) {
             throw ApiException.invalid("birthDate", "La date de naissance ne peut pas être dans le futur.");
         }
+        String cin = cin(r.cin(), id);
 
         Set<Long> sportIds = new LinkedHashSet<>(Objects.requireNonNullElse(r.sportIds(), List.of()));
         if (sportIds.isEmpty()) throw ApiException.invalid("sportIds", "Choisissez au moins un sport.");
@@ -107,6 +109,7 @@ public class MemberService {
         m.setFirstName(first);
         m.setPhone(phone);
         m.setBirthDate(r.birthDate());
+        m.setCin(cin);
         LocalDate previousReg = m.getRegistrationDate();
         m.setRegistrationDate(reg);
         m.getSportIds().clear();
@@ -140,6 +143,18 @@ public class MemberService {
         if (customAmount != null) return customAmount;
         BigDecimal packPct = discounts.findById(pack.getDiscountId()).map(Discount::getPercent).orElse(BigDecimal.ZERO);
         return Rules.memberPrice(pack.getMonthlyPrice(), dur.getMonths(), packPct, memberDiscount.getPercent(), cfg.cumulative(), cfg.rounding());
+    }
+
+    /** Optional CIN, stored without spaces and in upper case so that "ab 12345" and "AB12345" are the same card. */
+    private String cin(String value, Long id) {
+        String v = Check.text(value, "cin", "CIN", 20, false).replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        if (v.isEmpty()) return null;
+        if (!v.matches("[A-Z0-9]+")) throw ApiException.invalid("cin", "Le CIN ne doit contenir que des lettres et des chiffres.");
+        members.findFirstByCin(v).filter(o -> !Objects.equals(o.getId(), id)).ifPresent(o -> {
+            throw ApiException.invalid("cin", "Ce CIN est déjà utilisé par l'adhérent "
+                    + o.getCode() + " (" + o.getFirstName() + " " + o.getLastName() + ").");
+        });
+        return v;
     }
 
     /** Validates a price typed by hand: a discount, so between 0 and the pack price. Null = none typed. */

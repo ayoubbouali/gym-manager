@@ -500,6 +500,24 @@ input[type=password]::-ms-reveal, input[type=password]::-ms-clear { display: non
 .period-amounts > span { font-weight: 700; font-size: 15px; }
 .period .table { background: transparent; }
 .no-pay { margin: 4px 0 0; }
+/* phone: each payment becomes a small card (receipt and amount, date and method, cashier and actions) */
+@media (max-width: 760px) {
+  .period { padding: 10px; }
+  .period-head > :first-child { flex: 1 1 100%; min-width: 0; }
+  .period-amounts { align-items: flex-start; }
+  .pay-table thead { display: none; }
+  .pay-table, .pay-table tbody { display: block; }
+  .pay-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "code amount" "date method" "by actions";
+    align-items: center; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .pay-table tbody tr:last-child { border-bottom: 0; }
+  .pay-table.compact td { display: block; padding: 0; border: 0; white-space: normal; }
+  .pay-table td.code { grid-area: code; }
+  .pay-table td.num { grid-area: amount; }
+  .pay-table td.pay-date { grid-area: date; }
+  .pay-table td.pay-method { grid-area: method; text-align: right; }
+  .pay-table td.pay-by { grid-area: by; }
+  .pay-table td.actions { grid-area: actions; text-align: right; white-space: nowrap; }
+}
 .table tr.cancelled td { opacity: .5; }
 .table tr.cancelled td.num { text-decoration: line-through; }
 .pay-now { margin-top: 14px; border-top: 1px dashed var(--line-strong); padding-top: 10px; }

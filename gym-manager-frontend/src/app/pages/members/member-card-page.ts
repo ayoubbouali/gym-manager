@@ -190,16 +190,16 @@ import { cancelWithReason, notifyReceipt, openPaymentDialog, openRenewDialog, re
               }
             </div>
             @if (s.payments.length) {
-              <table class="table compact">
+              <table class="table compact pay-table">
                 <thead><tr><th>Reçu</th><th>Date</th><th>Mode</th><th class="num">Montant</th><th>Encaissé par</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   @for (p of s.payments; track p.id) {
                     <tr [class.cancelled]="p.cancelled">
                       <td class="code">{{ p.receiptNumber }}</td>
-                      <td>{{ p.paidOn | frDate }}</td>
-                      <td>{{ p.methodLabel }}</td>
+                      <td class="pay-date">{{ p.paidOn | frDate }}</td>
+                      <td class="pay-method">{{ p.methodLabel }}</td>
                       <td class="num strong">{{ p.amount | money }}</td>
-                      <td class="muted">{{ p.createdBy }} @if (p.cancelled) {<span class="badge ko" [matTooltip]="p.cancelReason ?? ''">annulé</span>}</td>
+                      <td class="muted pay-by">{{ p.createdBy }} @if (p.cancelled) {<span class="badge ko" [matTooltip]="p.cancelReason ?? ''">annulé</span>}</td>
                       <td class="actions">
                         <button class="icon-btn" (click)="openReceipt(p)" matTooltip="Voir le reçu (PDF)" [attr.aria-label]="'Reçu ' + p.receiptNumber"><lucide-icon name="file-text" [size]="16" /></button>
                         @if (canManage() && !p.cancelled) {

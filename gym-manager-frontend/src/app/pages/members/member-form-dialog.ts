@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -26,11 +26,15 @@ import { PhoneInput, PhoneValue } from '../../shared/phone-input';
     <mat-dialog-content #content>
       @if (error()) {<p class="form-error form-error-top" role="alert">{{ error() }}</p>}
       <form [formGroup]="form" class="form-grid" (ngSubmit)="save()" id="member-form">
-        <mat-form-field><mat-label>Nom</mat-label><input matInput formControlName="lastName" required /></mat-form-field>
-        <mat-form-field><mat-label>Prénom</mat-label><input matInput formControlName="firstName" required /></mat-form-field>
-        <app-phone-input label="Téléphone" formControlName="phone" required />
+        <mat-form-field><mat-label>Nom</mat-label><input matInput formControlName="lastName" required (blur)="namesLeft()" /></mat-form-field>
+        <mat-form-field><mat-label>Prénom</mat-label><input matInput formControlName="firstName" required (blur)="namesLeft()" /></mat-form-field>
+        <app-phone-input label="Téléphone" formControlName="phone" required subscriptSizing="dynamic" [warning]="phoneWarning()"
+                         (blurred)="checkIdentity()" />
         <app-date-field label="Date de naissance" formControlName="birthDate" />
-        <mat-form-field><mat-label>CIN</mat-label><input matInput formControlName="cin" maxlength="20" autocomplete="off" /></mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>CIN</mat-label><input matInput formControlName="cin" maxlength="20" autocomplete="off" (blur)="checkIdentity()" />
+          <mat-error>{{ form.controls.cin.errors?.['server'] }}</mat-error>
+        </mat-form-field>
         <app-multi-select class="span-2" label="Sport(s) *" formControlName="sportIds" [options]="sportOptions()" />
         @if (withoutSubscription) {
           <p class="span-2 muted">Sans abonnement : créez-en un avec « Nouvel abonnement » sur la fiche de l'adhérent.</p>
@@ -142,6 +146,10 @@ export class MemberFormDialog {
   preview = signal<MemberPreview | null>(null);
   busy = signal(false);
   error = signal('');
+  /** The number is shared with a sibling: accepted, but said. */
+  phoneWarning = signal('');
+  /** Latest field check sent: an older answer arriving late is ignored. */
+  private checkSeq = 0;
   private content = viewChild.required('content', { read: ElementRef });
 
   form = this.fb.group({
@@ -224,6 +232,7 @@ export class MemberFormDialog {
       amount.setValidators(m === 'AMOUNT' ? [Validators.required, Validators.min(0)] : []);
       amount.updateValueAndValidity({ emitEvent: false });
     });
+    this.form.controls.phone.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(() => this.phoneWarning.set(''));
     const payNow = this.form.controls.payNow;
     payNow.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(() => this.updatePaymentValidators());
   }
@@ -263,6 +272,40 @@ export class MemberFormDialog {
     this.updatePaymentValidators();
   }
 
+  /** A changed name can turn a shared number into a sibling's, or the reverse: checked again once a number is typed. */
+  namesLeft(): void {
+    if (this.form.value.phone?.number?.trim()) void this.checkIdentity();
+  }
+
+  /** Duplicate phone or CIN, checked by the server when the field is left rather than at saving time. */
+  async checkIdentity(): Promise<void> {
+    const v = this.form.getRawValue();
+    const body = { id: this.member?.id ?? null, lastName: v.lastName ?? '', firstName: v.firstName ?? '',
+      phone: v.phone?.number ?? '', phoneCountry: v.phone?.country ?? null, cin: v.cin?.trim() || null };
+    if (!body.phone.trim() && !body.cin) return;
+    const seq = ++this.checkSeq;
+    let result;
+    try {
+      result = await this.api.memberCheck(body);
+    } catch {
+      return; // saving checks again
+    }
+    const now = this.form.getRawValue();
+    if (seq !== this.checkSeq || now.phone?.number !== v.phone?.number || now.cin !== v.cin) return;
+    this.serverError(this.form.controls.phone, result.phoneError);
+    this.serverError(this.form.controls.cin, result.cinError);
+    this.phoneWarning.set(result.phoneWarning ?? '');
+  }
+
+  /** Replaces the server error of a field: the validators run again first, dropping the previous one. */
+  private serverError(control: AbstractControl, message: string | null): void {
+    if (control.hasError('server')) control.updateValueAndValidity({ emitEvent: false });
+    if (message) {
+      control.setErrors({ ...(control.errors ?? {}), server: message });
+      control.markAsTouched();
+    }
+  }
+
   /** The message sits above the fields: scroll back to it, the user may be at the bottom of the form. */
   private showError(message: string): void {
     this.error.set(message);
@@ -271,6 +314,8 @@ export class MemberFormDialog {
 
   async save(): Promise<void> {
     this.error.set('');
+    const duplicate = this.form.controls.phone.errors?.['server'] ?? this.form.controls.cin.errors?.['server'];
+    if (duplicate) return this.showError(duplicate);
     if (this.form.invalid || !(this.form.value.sportIds ?? []).length) {
       this.form.markAllAsTouched();
       const paymentOnly = (this.form.value.sportIds ?? []).length > 0

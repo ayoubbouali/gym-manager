@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, booleanAttribute, computed, forwardRef, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, booleanAttribute, computed, forwardRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl, ControlValueAccessor, FormControl, NG_VALIDATORS, NG_VALUE_ACCESSOR, ReactiveFormsModule, ValidationErrors, Validator,
@@ -92,10 +92,12 @@ function normalize(s: string): string {
       </button>
       <input #number matInput type="tel" inputmode="tel" autocomplete="tel" [id]="inputId()" [formControl]="ctrl" [required]="required()"
              [placeholder]="current()?.example ?? ''" [errorStateMatcher]="matcher" [attr.aria-label]="label() ? null : 'Téléphone'"
-             (beforeinput)="blockNonPhoneChars($event)" (blur)="onTouched()" />
-      @if (hint()) {<mat-hint>{{ hint() }}</mat-hint>}
+             (beforeinput)="blockNonPhoneChars($event)" (blur)="onTouched(); blurred.emit()" />
+      @if (warning()) {<mat-hint class="field-warning">{{ warning() }}</mat-hint>}
+      @else if (hint()) {<mat-hint>{{ hint() }}</mat-hint>}
       @if (requiredError()) {<mat-error>Téléphone requis</mat-error>}
       @else if (formatError()) {<mat-error>Numéro invalide pour {{ current()?.label ?? 'ce pays' }}</mat-error>}
+      @else if (serverError()) {<mat-error>{{ serverError() }}</mat-error>}
     </mat-form-field>
     <mat-menu #menu="matMenu" class="phone-country-menu" (closed)="query.set('')">
       <div class="phone-country-search" (click)="$event.stopPropagation()" (keydown)="searchKey($event)">
@@ -116,6 +118,10 @@ function normalize(s: string): string {
 export class PhoneInput implements ControlValueAccessor, Validator {
   label = input('');
   hint = input('');
+  /** Shown in place of the hint, e.g. a number shared with a sibling. */
+  warning = input('');
+  /** The number field was left (after the touched state is updated). */
+  blurred = output<void>();
   inputId = input('');
   required = input(false, { transform: booleanAttribute });
   subscriptSizing = input<SubscriptSizing>('fixed');
@@ -157,6 +163,11 @@ export class PhoneInput implements ControlValueAccessor, Validator {
 
   formatError(): boolean {
     return !!this.outer?.hasError('phone');
+  }
+
+  /** Error set from outside on the form control (duplicate number found by the server). */
+  serverError(): string {
+    return this.outer?.errors?.['server'] ?? '';
   }
 
   opened(): void {

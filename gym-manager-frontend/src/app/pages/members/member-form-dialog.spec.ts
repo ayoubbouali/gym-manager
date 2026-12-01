@@ -37,6 +37,7 @@ describe('popup adhérent : message d’erreur', () => {
     api = {
       sports: vi.fn().mockResolvedValue([]), packs: vi.fn().mockResolvedValue([]), discounts: vi.fn().mockResolvedValue([]),
       memberPreview: vi.fn().mockResolvedValue(null), save: vi.fn(),
+      memberCheck: vi.fn().mockResolvedValue({ phoneError: null, phoneWarning: null, cinError: null }),
     };
     TestBed.configureTestingModule({
       imports: [MemberFormDialog],
@@ -78,6 +79,47 @@ describe('popup adhérent : message d’erreur', () => {
     expect(content.scrollTop).toBe(0);
     expect(content.firstElementChild!.classList).toContain('form-error');
     expect(content.firstElementChild!.textContent).toContain('Numéro de téléphone invalide');
+  });
+  it('signale un téléphone déjà utilisé dès la sortie du champ, sans attendre l’enregistrement', async () => {
+    const f = await create();
+    f.componentInstance.form.patchValue({ lastName: 'Bennis', firstName: 'Lina', phone: { country: 'MA', number: '0650123456' } });
+    api['memberCheck'].mockResolvedValue({ phoneError: 'Ce numéro de téléphone est déjà utilisé par l’adhérent A001 (Omar Idrissi).',
+      phoneWarning: null, cinError: null });
+    const tel = f.nativeElement.querySelector('app-phone-input input[type="tel"]') as HTMLInputElement;
+    tel.dispatchEvent(new Event('blur'));
+    await f.whenStable();
+    f.detectChanges();
+    expect(api['memberCheck']).toHaveBeenCalledWith(expect.objectContaining({ id: null, lastName: 'Bennis', phone: '0650123456' }));
+    expect(f.nativeElement.querySelector('app-phone-input mat-error')!.textContent).toContain('déjà utilisé par l’adhérent A001');
+    await f.componentInstance.save();
+    expect(api['save']).not.toHaveBeenCalled();
+    expect(f.componentInstance.error()).toContain('déjà utilisé');
+    // typing another number drops the error
+    f.componentInstance.form.patchValue({ phone: { country: 'MA', number: '0650123457' } });
+    expect(f.componentInstance.form.controls.phone.hasError('server')).toBe(false);
+  });
+
+  it('accepte le numéro d’un frère ou d’une sœur avec un avertissement', async () => {
+    const f = await create();
+    f.componentInstance.form.patchValue({ lastName: 'Idrissi', firstName: 'Salma', phone: { country: 'MA', number: '0623756669' } });
+    api['memberCheck'].mockResolvedValue({ phoneError: null, cinError: null,
+      phoneWarning: 'Ce numéro est aussi celui de A001 (Omar Idrissi), même nom de famille : accepté.' });
+    await f.componentInstance.checkIdentity();
+    f.detectChanges();
+    expect(f.componentInstance.form.controls.phone.valid).toBe(true);
+    expect(f.nativeElement.querySelector('app-phone-input .field-warning')!.textContent).toContain('même nom de famille');
+  });
+
+  it('signale un CIN déjà utilisé dès la sortie du champ', async () => {
+    const f = await create();
+    f.componentInstance.form.patchValue({ cin: 'ab123456' });
+    api['memberCheck'].mockResolvedValue({ phoneError: null, phoneWarning: null, cinError: 'Ce CIN est déjà utilisé par l’adhérent A002 (Cin Un).' });
+    const cin = f.nativeElement.querySelector('input[formcontrolname="cin"]') as HTMLInputElement;
+    cin.dispatchEvent(new Event('blur'));
+    await f.whenStable();
+    f.detectChanges();
+    expect(f.componentInstance.form.controls.cin.errors?.['server']).toContain('A002');
+    expect(f.nativeElement.textContent).toContain('Ce CIN est déjà utilisé');
   });
 });
 

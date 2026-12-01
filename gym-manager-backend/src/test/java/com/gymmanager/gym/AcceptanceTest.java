@@ -369,6 +369,8 @@ class AcceptanceTest {
         second.put("cin", "AB123456");
         send(admin, "POST", "/api/members", second)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("cin"));
+        send(admin, "POST", "/api/members/check", Map.of("cin", "ab 123456")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cinError").value(org.hamcrest.Matchers.startsWith("Ce CIN est déjà utilisé par l'adhérent")));
         second.put("cin", "AB-123");
         send(admin, "POST", "/api/members", second)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("cin"));
@@ -1259,15 +1261,15 @@ class AcceptanceTest {
     }
 
     @Test
-    @DisplayName("Reçu de salaire d'un coach à la commission : brut, charges, part du club, part du coach, net, sans prime vide")
+    @DisplayName("Reçu de salaire d'un coach à la commission : le net seul, sans le partage avec le club ni prime vide")
     void commissionSalaryReceipt() throws Exception {
         long oumaima = id("/api/staff", "$.rows[?(@.code=='E002')].id");
         long slip = ((Number) read(send(admin, "POST", "/api/payroll/payments",
                 Map.of("staffId", oumaima, "period", "2026-11", "method", "ESPECES", "paidOn", "2026-11-17")).andExpect(status().isOk()), "$.id")).longValue();
         String text = pdfText(get(admin, "/api/payroll/payments/" + slip + "/receipt.pdf").andReturn().getResponse().getContentAsByteArray());
-        // gross 250 × 1/3 = 83,33 for the coach; the club keeps 166,67: 83,34 of charges and 83,33 for itself
-        assertThat(text).contains("Salaire brut", "250,00", "Charges (1/3)", "83,34", "Part du club (1/3)", "Part du coach (1/3)", "83,33", "Net à verser");
-        assertThat(text).doesNotContain("Prime", "× 1/3 =", "Aucun adhérent");
+        // gross 250 × 1/3 = 83,33 for the coach: the club's split (gross, charges, its part) is not shown
+        assertThat(text).contains("Net à verser", "83,33");
+        assertThat(text).doesNotContain("Salaire", "250,00", "Charges", "Part du club", "Part du coach", "Prime", "Part des activités", "Aucun adhérent");
     }
 
     static String pdfText(byte[] pdf) throws Exception {
@@ -1376,6 +1378,19 @@ class AcceptanceTest {
         send(admin, "PUT", "/api/members/" + other, member("Autre", "Personne", "0623756669", karate, karatePack, null, "2026-11-18"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("phone"));
         send(admin, "PUT", "/api/members/" + other, member("Autre", "Renommée", "0612000099", karate, karatePack, null, "2026-11-18"))
+                .andExpect(status().isOk());
+        // a sibling (same last name, another first name) may share the number of their legal guardian
+        send(admin, "POST", "/api/members/check", Map.of("lastName", "IDRISSI", "firstName", "Salma", "phone", "06 23 75 66 69"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneError").isEmpty())
+                .andExpect(jsonPath("$.phoneWarning").value(org.hamcrest.Matchers.containsString("même nom de famille")));
+        send(admin, "POST", "/api/members/check", Map.of("lastName", "Autre", "firstName", "Personne", "phone", "0623756669"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneWarning").isEmpty())
+                .andExpect(jsonPath("$.phoneError").value(org.hamcrest.Matchers.startsWith("Ce numéro de téléphone est déjà utilisé par l'adhérent A")));
+        send(admin, "POST", "/api/members/check", Map.of("id", other, "lastName", "Autre", "firstName", "Renommée", "phone", "0612000099"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneError").isEmpty()).andExpect(jsonPath("$.phoneWarning").isEmpty());
+        send(admin, "POST", "/api/members/check", Map.of("lastName", "X", "firstName", "Y", "phone", "12345"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneError").isEmpty());
+        send(admin, "POST", "/api/members", member("Idrissi", "Salma", "0623756669", karate, karatePack, null, "2026-11-18"))
                 .andExpect(status().isOk());
 
         long hamza = id("/api/staff-options", "$[?(@.code=='E001')].id");

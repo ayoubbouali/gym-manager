@@ -70,6 +70,8 @@ export class ApiService {
   noteReminders = () => this.get<M.NoteReminder[]>('/members/note-reminders');
   treatNoteReminders = (actions: { memberId: number; action: M.NoteReminderChoice }[]) => this.post<void>('/members/note-reminders', actions);
   memberNotes = (id: Id, notes: string) => this.patch<M.MemberView>(`/members/${id}/notes`, { notes });
+  memberCheck = (body: { id: Id | null; lastName: string; firstName: string; phone: string; phoneCountry: string | null; cin: string | null }) =>
+    this.post<M.MemberCheck>('/members/check', body);
   memberPreview = (body: { packId: Id | null; discountId: Id | null; registrationDate: string | null; customAmount?: number | null }) =>
     this.post<M.MemberPreview | null>('/members/preview', body);
   packs = () => this.get<M.PackView[]>('/packs');

@@ -3,7 +3,6 @@ package com.gymmanager.gym.service;
 import com.gymmanager.gym.common.FileStorage;
 import com.gymmanager.gym.domain.AppSetting;
 import com.gymmanager.gym.repository.SettingRepository;
-import com.gymmanager.gym.rules.Rules;
 import com.gymmanager.gym.service.Views.*;
 import com.gymmanager.gym.settings.ClubConfig;
 import com.lowagie.text.*;
@@ -120,31 +119,22 @@ public class PdfService {
 
             PdfPTable t = table(new float[]{3.2f, 1.6f});
             header(t, "Détail du salaire de " + month(p.period()), "Montant");
-            if (s.payMode() == com.gymmanager.gym.domain.PayMode.COMMISSION) {
-                // gross = monthly prices of the coached members; the club keeps the rest, half charges and half its own part
-                BigDecimal gross = d.detail().base().setScale(2, RoundingMode.HALF_UP);
-                BigDecimal kept = gross.subtract(d.salary()).max(BigDecimal.ZERO);
-                BigDecimal charges = kept.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
-                Rules.Share share = cfg.salaryShare();
-                String half = fraction(share.denominator().subtract(share.numerator()), share.denominator().multiply(BigDecimal.valueOf(2)));
-                cell(t, "Salaire brut", BOLD, Element.ALIGN_LEFT);
-                cell(t, money(gross, cur), BOLD, Element.ALIGN_RIGHT);
-                cell(t, "Charges (" + half + ")", NORMAL, Element.ALIGN_LEFT);
-                cell(t, "- " + money(charges, cur), NORMAL, Element.ALIGN_RIGHT);
-                cell(t, "Part du club (" + half + ")", NORMAL, Element.ALIGN_LEFT);
-                cell(t, "- " + money(kept.subtract(charges), cur), NORMAL, Element.ALIGN_RIGHT);
-                cell(t, "Part du coach (" + fraction(share.numerator(), share.denominator()) + ")", NORMAL, Element.ALIGN_LEFT);
-                cell(t, money(d.salary(), cur), NORMAL, Element.ALIGN_RIGHT);
-            } else {
+            boolean bonus = d.bonus() != null && d.bonus().signum() > 0;
+            boolean activity = d.activityShare() != null && d.activityShare().signum() > 0;
+            if (s.payMode() != com.gymmanager.gym.domain.PayMode.COMMISSION) {
                 cell(t, "Salaire brut", BOLD, Element.ALIGN_LEFT);
                 cell(t, money(d.salary(), cur), BOLD, Element.ALIGN_RIGHT);
+            } else if (bonus || activity) {
+                // the club's split stays off the slip: only the coach's part, so that the extras add up to the net
+                cell(t, "Salaire", NORMAL, Element.ALIGN_LEFT);
+                cell(t, money(d.salary(), cur), NORMAL, Element.ALIGN_RIGHT);
             }
-            if (d.bonus() != null && d.bonus().signum() > 0) {
+            if (bonus) {
                 String note = d.bonusNote() == null || d.bonusNote().isBlank() ? "" : " — " + d.bonusNote();
                 cell(t, "Prime" + note, NORMAL, Element.ALIGN_LEFT);
                 cell(t, "+ " + money(d.bonus(), cur), NORMAL, Element.ALIGN_RIGHT);
             }
-            if (d.activityShare() != null && d.activityShare().signum() > 0) {
+            if (activity) {
                 cell(t, "Part des activités", NORMAL, Element.ALIGN_LEFT);
                 cell(t, "+ " + money(d.activityShare(), cur), NORMAL, Element.ALIGN_RIGHT);
             }
@@ -155,18 +145,6 @@ public class PdfService {
             doc.add(by);
             if (p.note() != null && !p.note().isBlank()) doc.add(new Paragraph("Note : " + p.note(), NORMAL));
         });
-    }
-
-    /** "1/3" when both terms are whole numbers (reduced), otherwise a percentage. */
-    static String fraction(BigDecimal num, BigDecimal den) {
-        try {
-            java.math.BigInteger n = num.toBigIntegerExact(), m = den.toBigIntegerExact();
-            java.math.BigInteger g = n.gcd(m);
-            if (g.signum() == 0) return "0";
-            return n.divide(g) + "/" + m.divide(g);
-        } catch (ArithmeticException e) {
-            return num.multiply(BigDecimal.valueOf(100)).divide(den, 2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',') + " %";
-        }
     }
 
     // ---------------------------------------------------------------- layout helpers

@@ -1261,15 +1261,15 @@ class AcceptanceTest {
     }
 
     @Test
-    @DisplayName("Reçu de salaire d'un coach à la commission : brut, charges, part du club, part du coach, net, sans prime vide")
+    @DisplayName("Reçu de salaire d'un coach à la commission : le net seul, sans le partage avec le club ni prime vide")
     void commissionSalaryReceipt() throws Exception {
         long oumaima = id("/api/staff", "$.rows[?(@.code=='E002')].id");
         long slip = ((Number) read(send(admin, "POST", "/api/payroll/payments",
                 Map.of("staffId", oumaima, "period", "2026-11", "method", "ESPECES", "paidOn", "2026-11-17")).andExpect(status().isOk()), "$.id")).longValue();
         String text = pdfText(get(admin, "/api/payroll/payments/" + slip + "/receipt.pdf").andReturn().getResponse().getContentAsByteArray());
-        // gross 250 × 1/3 = 83,33 for the coach; the club keeps 166,67: 83,34 of charges and 83,33 for itself
-        assertThat(text).contains("Salaire brut", "250,00", "Charges (1/3)", "83,34", "Part du club (1/3)", "Part du coach (1/3)", "83,33", "Net à verser");
-        assertThat(text).doesNotContain("Prime", "× 1/3 =", "Aucun adhérent");
+        // gross 250 × 1/3 = 83,33 for the coach: the club's split (gross, charges, its part) is not shown
+        assertThat(text).contains("Net à verser", "83,33");
+        assertThat(text).doesNotContain("Salaire", "250,00", "Charges", "Part du club", "Part du coach", "Prime", "Part des activités", "Aucun adhérent");
     }
 
     static String pdfText(byte[] pdf) throws Exception {

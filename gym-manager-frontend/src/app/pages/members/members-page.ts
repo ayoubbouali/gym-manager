@@ -59,7 +59,7 @@ export { PREVIEW_DELAY_MS, PREVIEW_ID, PREVIEW_POSITIONS } from './member-previe
       </div>
       <label class="search grow">
         <lucide-icon name="search" [size]="18" />
-        <input #searchInput type="search" placeholder="Rechercher par ID, nom, prénom, téléphone…" [ngModel]="t.search()" (ngModelChange)="t.setSearch($event)" aria-label="Rechercher un adhérent" />
+        <input #searchInput type="search" placeholder="Rechercher par ID, nom, prénom, téléphone, CIN…" [ngModel]="t.search()" (ngModelChange)="t.setSearch($event)" aria-label="Rechercher un adhérent" />
       </label>
       <button mat-stroked-button [matMenuTriggerFor]="columnsMenu"><lucide-icon name="columns-3" [size]="16" /> Colonnes</button>
       <mat-menu #columnsMenu="matMenu" xPosition="before" class="columns-menu">
@@ -196,7 +196,7 @@ export class MembersPage {
   readonly cols = new MemberColumns();
 
   t = new TableState<MemberView>({
-    searchText: (m) => `${m.code} ${m.lastName} ${m.firstName} ${m.phone}`,
+    searchText: (m) => `${m.code} ${m.lastName} ${m.firstName} ${m.phone} ${m.cin ?? ''}`,
     sort: {
       code: (m) => m.code, lastName: (m) => m.lastName, firstName: (m) => m.firstName, birthDate: (m) => m.birthDate,
       registrationDate: (m) => m.registrationDate, pack: (m) => m.pack?.name, price: (m) => m.price,
@@ -345,6 +345,7 @@ export class MembersPage {
     exportCsv('adherents', [
       { header: 'ID', value: (m) => m.code }, { header: 'Nom', value: (m) => m.lastName }, { header: 'Prénom', value: (m) => m.firstName },
       { header: 'Téléphone', value: (m) => m.phone }, { header: 'Date de naissance', value: (m) => formatDate(m.birthDate) },
+      { header: 'CIN', value: (m) => m.cin },
       { header: 'Sport(s)', value: (m) => m.sports.map((s) => s.name).join(', ') },
       { header: "Date d'inscription", value: (m) => formatDate(m.registrationDate) }, { header: 'Abonnement', value: (m) => m.pack?.name ?? SITUATION_LABELS['NONE'] },
       { header: 'Prix', value: (m) => csvNumber(m.price) }, { header: 'Remise', value: (m) => m.discount?.name },

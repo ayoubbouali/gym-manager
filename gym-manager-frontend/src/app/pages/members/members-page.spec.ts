@@ -18,7 +18,7 @@ import { MembersPage, PREVIEW_DELAY_MS, PREVIEW_ID } from './members-page';
 
 function member(id: number, over: Partial<MemberView> = {}): MemberView {
   return {
-    id, code: `A00${id}`, lastName: `Nom${id}`, firstName: `Prenom${id}`, phone: '0600000000', birthDate: null,
+    id, code: `A00${id}`, lastName: `Nom${id}`, firstName: `Prenom${id}`, phone: '0600000000', birthDate: null, cin: null,
     registrationDate: '2026-11-01', sportIds: [1], sports: [], subscriptionId: id, periodStart: '2026-11-01', periodCount: 1,
     packId: 1, pack: { id: 1, name: 'Pack' }, discountId: 1, discount: { name: 'Aucune' }, insurance: 'PAYE', hasPhoto: false,
     notes: '', active: true, activityIds: [], price: 100, endDate: '2026-12-01', remainingDays: 9, paid: 100, balance: 0,

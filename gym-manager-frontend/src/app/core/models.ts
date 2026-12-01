@@ -83,7 +83,7 @@ export type NoteReminderChoice = 'DONE' | 'LATER';
 
 export interface MemberView {
   id: number; code: string; lastName: string; firstName: string; phone: string;
-  birthDate: string | null; registrationDate: string;
+  birthDate: string | null; cin: string | null; registrationDate: string;
   sportIds: number[]; sports: SportRef[];
   /** Subscription fields are null for a member without subscription (situation NONE). */
   subscriptionId: number | null; periodStart: string | null; periodCount: number;

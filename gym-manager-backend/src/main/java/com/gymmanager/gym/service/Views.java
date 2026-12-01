@@ -54,7 +54,7 @@ public final class Views {
      * {@code servicesPrice}: business items linked to the member, due this month; what is left to collect of them is in {@code balance}.
      */
     public record MemberView(Long id, String code, String lastName, String firstName, String phone,
-                             LocalDate birthDate, LocalDate registrationDate,
+                             LocalDate birthDate, String cin, LocalDate registrationDate,
                              List<Long> sportIds, List<SportRef> sports,
                              Long subscriptionId, LocalDate periodStart, int periodCount,
                              Long packId, PackRef pack, Long discountId, DiscountView discount, BigDecimal customAmount,

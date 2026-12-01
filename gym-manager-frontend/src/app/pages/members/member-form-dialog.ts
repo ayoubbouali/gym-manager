@@ -30,6 +30,7 @@ import { PhoneInput, PhoneValue } from '../../shared/phone-input';
         <mat-form-field><mat-label>Prénom</mat-label><input matInput formControlName="firstName" required /></mat-form-field>
         <app-phone-input label="Téléphone" formControlName="phone" required />
         <app-date-field label="Date de naissance" formControlName="birthDate" />
+        <mat-form-field><mat-label>CIN</mat-label><input matInput formControlName="cin" maxlength="20" autocomplete="off" /></mat-form-field>
         <app-multi-select class="span-2" label="Sport(s) *" formControlName="sportIds" [options]="sportOptions()" />
         @if (withoutSubscription) {
           <p class="span-2 muted">Sans abonnement : créez-en un avec « Nouvel abonnement » sur la fiche de l'adhérent.</p>
@@ -149,6 +150,7 @@ export class MemberFormDialog {
     // required: checked by the phone field itself (the value is an object)
     phone: [{ country: null, number: this.member?.phone ?? '' } as PhoneValue],
     birthDate: [this.member?.birthDate ?? ''],
+    cin: [this.member?.cin ?? ''],
     sportIds: [this.member?.sportIds ?? ([] as number[])],
     packId: [this.member?.packId ?? (null as number | null), this.withoutSubscription ? [] : [Validators.required]],
     discountId: [this.member?.discountId ?? (null as number | null)],
@@ -285,7 +287,7 @@ export class MemberFormDialog {
     try {
       const saved = await this.api.save<MemberView>('members', this.member?.id,
         { ...v, customAmount: discountMode === 'AMOUNT' ? v.customAmount : null,
-          phone: v.phone?.number ?? '', phoneCountry: v.phone?.country ?? null, birthDate: v.birthDate || null,
+          phone: v.phone?.number ?? '', phoneCountry: v.phone?.country ?? null, birthDate: v.birthDate || null, cin: v.cin?.trim() || null,
           ...(pays ? { paymentAmount, paymentMethod, paidOn } : {}) });
       this.notify.success(this.member ? 'Adhérent modifié.'
         : pays ? `Adhérent ${saved.code} créé, ${formatAmount(paymentAmount!)} ${this.config.currency()} encaissés.` : `Adhérent ${saved.code} créé.`);

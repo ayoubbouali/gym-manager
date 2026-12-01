@@ -69,7 +69,7 @@ public final class Requests {
      * {@code customAmount}: price typed by hand for the period, null = pack price with {@code discountId}.
      */
     /** {@code paymentAmount}, {@code paymentMethod}, {@code paidOn}: optional first payment, at creation only (may be partial). */
-    public record MemberRequest(String lastName, String firstName, String phone, LocalDate birthDate, LocalDate registrationDate,
+    public record MemberRequest(String lastName, String firstName, String phone, LocalDate birthDate, String cin, LocalDate registrationDate,
                                 List<Long> sportIds, Long packId, Long discountId, Insurance insurance, String notes,
                                 String phoneCountry, BigDecimal customAmount,
                                 BigDecimal paymentAmount, PaymentMethod paymentMethod, LocalDate paidOn) {

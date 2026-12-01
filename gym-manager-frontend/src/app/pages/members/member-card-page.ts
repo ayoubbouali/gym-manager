@@ -114,6 +114,7 @@ import { cancelWithReason, notifyReceipt, openPaymentDialog, openRenewDialog, re
               <dt>Prénom</dt><dd>{{ c.member.firstName }}</dd>
               <dt>Téléphone</dt><dd>{{ c.member.phone }}</dd>
               <dt>Né(e) le</dt><dd>{{ c.member.birthDate | frDate }}</dd>
+              <dt>CIN</dt><dd>{{ c.member.cin ?? '—' }}</dd>
             </dl>
             <h4>Abonnement</h4>
             <dl>

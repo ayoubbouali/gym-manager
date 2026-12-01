@@ -353,6 +353,31 @@ class AcceptanceTest {
     }
 
     @Test
+    @DisplayName("CIN facultatif : normalisé en majuscules sans espaces, unique entre adhérents")
+    void memberCin() throws Exception {
+        long karate = id("/api/sports", "$[?(@.name=='Karaté')].id");
+        long monthly = id("/api/packs", "$[?(@.name=='Karaté - Mensuel')].id");
+        var first = member("Cin", "Un", "0612000021", karate, monthly, null, "2026-11-18");
+        first.put("cin", " ab 123456 ");
+        String created = body(send(admin, "POST", "/api/members", first).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cin").value("AB123456")));
+        long firstId = ((Number) JsonPath.read(created, "$.id")).longValue();
+        // saving the same member again with its own CIN is not a duplicate
+        send(admin, "PUT", "/api/members/" + firstId, first).andExpect(status().isOk());
+
+        var second = member("Cin", "Deux", "0612000022", karate, monthly, null, "2026-11-18");
+        second.put("cin", "AB123456");
+        send(admin, "POST", "/api/members", second)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("cin"));
+        second.put("cin", "AB-123");
+        send(admin, "POST", "/api/members", second)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("cin"));
+        // left empty: stored as no CIN
+        second.put("cin", "  ");
+        send(admin, "POST", "/api/members", second).andExpect(status().isOk()).andExpect(jsonPath("$.cin").isEmpty());
+    }
+
+    @Test
     @DisplayName("Critère 9 : ACCUEIL n'accède ni au Personnel, ni aux Statistiques, ni aux Paramètres")
     void accueilRole() throws Exception {
         MockHttpSession accueil = login("accueil", "accueil123", "Accueil2026");

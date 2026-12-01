@@ -215,6 +215,11 @@ export interface MemberCard {
   subscriptions: SubscriptionView[]; renewalStart: string; portalAccess: PortalAccess;
 }
 
+/** Phone and CIN checks run when a field of the member form is left: an error blocks saving, a warning does not. */
+export interface MemberCheck {
+  phoneError: string | null; phoneWarning: string | null; cinError: string | null;
+}
+
 export interface MemberPreview {
   price: number; endDate: string; remainingDays: number; situation: Situation;
 }

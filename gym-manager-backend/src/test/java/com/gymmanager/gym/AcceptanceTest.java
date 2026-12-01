@@ -369,6 +369,8 @@ class AcceptanceTest {
         second.put("cin", "AB123456");
         send(admin, "POST", "/api/members", second)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("cin"));
+        send(admin, "POST", "/api/members/check", Map.of("cin", "ab 123456")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cinError").value(org.hamcrest.Matchers.startsWith("Ce CIN est déjà utilisé par l'adhérent")));
         second.put("cin", "AB-123");
         send(admin, "POST", "/api/members", second)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("cin"));
@@ -1376,6 +1378,19 @@ class AcceptanceTest {
         send(admin, "PUT", "/api/members/" + other, member("Autre", "Personne", "0623756669", karate, karatePack, null, "2026-11-18"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("phone"));
         send(admin, "PUT", "/api/members/" + other, member("Autre", "Renommée", "0612000099", karate, karatePack, null, "2026-11-18"))
+                .andExpect(status().isOk());
+        // a sibling (same last name, another first name) may share the number of their legal guardian
+        send(admin, "POST", "/api/members/check", Map.of("lastName", "IDRISSI", "firstName", "Salma", "phone", "06 23 75 66 69"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneError").isEmpty())
+                .andExpect(jsonPath("$.phoneWarning").value(org.hamcrest.Matchers.containsString("même nom de famille")));
+        send(admin, "POST", "/api/members/check", Map.of("lastName", "Autre", "firstName", "Personne", "phone", "0623756669"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneWarning").isEmpty())
+                .andExpect(jsonPath("$.phoneError").value(org.hamcrest.Matchers.startsWith("Ce numéro de téléphone est déjà utilisé par l'adhérent A")));
+        send(admin, "POST", "/api/members/check", Map.of("id", other, "lastName", "Autre", "firstName", "Renommée", "phone", "0612000099"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneError").isEmpty()).andExpect(jsonPath("$.phoneWarning").isEmpty());
+        send(admin, "POST", "/api/members/check", Map.of("lastName", "X", "firstName", "Y", "phone", "12345"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneError").isEmpty());
+        send(admin, "POST", "/api/members", member("Idrissi", "Salma", "0623756669", karate, karatePack, null, "2026-11-18"))
                 .andExpect(status().isOk());
 
         long hamza = id("/api/staff-options", "$[?(@.code=='E001')].id");

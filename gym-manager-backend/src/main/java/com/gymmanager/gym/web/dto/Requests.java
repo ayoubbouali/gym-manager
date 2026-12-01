@@ -75,6 +75,10 @@ public final class Requests {
                                 BigDecimal paymentAmount, PaymentMethod paymentMethod, LocalDate paidOn) {
     }
 
+    /** Fields checked when left in the member form; {@code id} null for a new member. */
+    public record MemberCheckRequest(Long id, String lastName, String firstName, String phone, String phoneCountry, String cin) {
+    }
+
     public record MemberPreviewRequest(Long packId, Long discountId, LocalDate registrationDate, BigDecimal customAmount) {
     }
 

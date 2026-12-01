@@ -9,6 +9,7 @@ import com.gymmanager.gym.repository.*;
 import com.gymmanager.gym.rules.Rules;
 import com.gymmanager.gym.settings.ClubConfig;
 import com.gymmanager.gym.settings.SettingsService;
+import com.gymmanager.gym.web.dto.Requests.MemberCheckRequest;
 import com.gymmanager.gym.web.dto.Requests.MemberPreviewRequest;
 import com.gymmanager.gym.web.dto.Requests.MemberRequest;
 import com.gymmanager.gym.web.dto.Requests.NoteReminderAction;
@@ -94,14 +95,8 @@ public class MemberService {
 
         // an unchanged number is tolerated so that duplicates predating this rule do not block other edits
         if (!phone.equals(m.getPhone())) {
-            String digits = phone.replaceAll("[\\s.-]", "");
-            members.findAll().stream()
-                    .filter(o -> !Objects.equals(o.getId(), id) && o.getPhone() != null && o.getPhone().replaceAll("[\\s.-]", "").equals(digits))
-                    .findFirst()
-                    .ifPresent(o -> {
-                        throw ApiException.invalid("phone", "Ce numéro de téléphone est déjà utilisé par l'adhérent "
-                                + o.getCode() + " (" + o.getFirstName() + " " + o.getLastName() + ").");
-                    });
+            PhoneClash clash = phoneClash(phone, id, last, first);
+            if (clash.error() != null) throw ApiException.invalid("phone", clash.error());
         }
 
         if (id == null) m.setCode(codes.next("member"));
@@ -143,6 +138,66 @@ public class MemberService {
         if (customAmount != null) return customAmount;
         BigDecimal packPct = discounts.findById(pack.getDiscountId()).map(Discount::getPercent).orElse(BigDecimal.ZERO);
         return Rules.memberPrice(pack.getMonthlyPrice(), dur.getMonths(), packPct, memberDiscount.getPercent(), cfg.cumulative(), cfg.rounding());
+    }
+
+    /** Error and warning of a phone number shared with other members; both null when it is free. */
+    public record PhoneClash(String error, String warning) {
+    }
+
+    /**
+     * A number already used by another member is refused, unless every holder has the same last name and another first
+     * name: siblings often share their legal guardian's number, which is accepted with a warning. Same full name: a double entry.
+     */
+    private PhoneClash phoneClash(String phone, Long id, String lastName, String firstName) {
+        String digits = phone.replaceAll("[\\s.-]", "");
+        List<Member> holders = members.findAll().stream()
+                .filter(o -> !Objects.equals(o.getId(), id) && o.getPhone() != null && o.getPhone().replaceAll("[\\s.-]", "").equals(digits))
+                .sorted(Comparator.comparing(Member::getId))
+                .toList();
+        if (holders.isEmpty()) return new PhoneClash(null, null);
+        String family = nameKey(lastName);
+        String given = nameKey(firstName);
+        Member stranger = holders.stream()
+                .filter(o -> family.isEmpty() || !nameKey(o.getLastName()).equals(family) || nameKey(o.getFirstName()).equals(given))
+                .findFirst().orElse(null);
+        if (stranger != null) {
+            return new PhoneClash("Ce numéro de téléphone est déjà utilisé par l'adhérent " + label(stranger) + ".", null);
+        }
+        String names = String.join(", ", holders.stream().map(MemberService::label).toList());
+        return new PhoneClash(null, "Ce numéro est aussi celui de " + names
+                + ", même nom de famille : accepté (frères et sœurs avec le même représentant légal).");
+    }
+
+    private static String nameKey(String name) {
+        return Rules.normalize(name).replaceAll("[\\s'-]+", " ");
+    }
+
+    private static String label(Member o) {
+        return o.getCode() + " (" + o.getFirstName() + " " + o.getLastName() + ")";
+    }
+
+    public record IdentityCheck(String phoneError, String phoneWarning, String cinError) {
+    }
+
+    /** The checks of {@link #save} on phone and CIN, run as soon as a field is left; an invalid value is left to the form. */
+    @Transactional(readOnly = true)
+    public IdentityCheck checkIdentity(MemberCheckRequest r) {
+        Member m = r.id() == null ? null : members.findById(r.id()).orElse(null);
+        String stored = m == null ? null : m.getPhone();
+        PhoneClash clash = new PhoneClash(null, null);
+        try {
+            String phone = Check.phone(r.phone(), stored, r.phoneCountry(), settings.config().country(), "phone", false);
+            if (!phone.isEmpty() && !phone.equals(stored)) clash = phoneClash(phone, r.id(), r.lastName(), r.firstName());
+        } catch (ApiException ignored) {
+            // format errors are shown by the phone field itself
+        }
+        String cinError = null;
+        try {
+            cin(r.cin(), r.id());
+        } catch (ApiException e) {
+            cinError = e.getMessage();
+        }
+        return new IdentityCheck(clash.error(), clash.warning(), cinError);
     }
 
     /** Optional CIN, stored without spaces and in upper case so that "ab 12345" and "AB12345" are the same card. */

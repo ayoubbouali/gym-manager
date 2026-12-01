@@ -13,6 +13,7 @@ import com.gymmanager.gym.service.PaymentService;
 import com.gymmanager.gym.service.Views.ActivityView;
 import com.gymmanager.gym.service.Views.MemberView;
 import com.gymmanager.gym.web.dto.Requests.ActiveRequest;
+import com.gymmanager.gym.web.dto.Requests.MemberCheckRequest;
 import com.gymmanager.gym.web.dto.Requests.MemberPreviewRequest;
 import com.gymmanager.gym.web.dto.Requests.MemberRequest;
 import com.gymmanager.gym.web.dto.Requests.NoteReminderAction;
@@ -97,6 +98,11 @@ public class MemberController {
     public ResponseEntity<Void> revokePortalAccess(@PathVariable Long id) {
         portal.revoke(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/check")
+    public MemberService.IdentityCheck check(@RequestBody MemberCheckRequest r) {
+        return service.checkIdentity(r);
     }
 
     @PostMapping("/preview")

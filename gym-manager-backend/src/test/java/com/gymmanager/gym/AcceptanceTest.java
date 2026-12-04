@@ -1236,9 +1236,9 @@ class AcceptanceTest {
         var pdf = get(admin, "/api/payroll/payments/" + slip + "/receipt.pdf").andExpect(status().isOk()).andReturn().getResponse();
         assertThat(new String(pdf.getContentAsByteArray(), 0, 5)).isEqualTo("%PDF-");
         String slipText = pdfText(pdf.getContentAsByteArray());
-        assertThat(slipText).contains("Personnel", "Administration", "Salaire brut", "4 500,00", "Prime", "Net à verser", "4 700,00",
+        assertThat(slipText).contains("Personnel", "Administration", "Salaire brut", "4 500,00", "Prime", "Net à verser", "4 700,00", "Cachet de l'Administration",
                 "Merci pour votre engagement, votre travail et la qualité de votre collaboration");
-        assertThat(slipText).doesNotContain("Employeur", "Tél.", "Cachet", "Bénéficiaire", "Signature", "Document interne", "Merci de votre confiance", "Commission");
+        assertThat(slipText).doesNotContain("Employeur", "Tél.", "Bénéficiaire", "Signature", "Document interne", "Merci de votre confiance", "Commission");
         assertThat((List<Object>) read(get(admin, "/api/payroll/staff/" + bouzid + "/history"), "$[*].period")).containsExactly("2026-11", "2026-10");
 
         // cancel = the slip is deleted, the bonus is kept, the month is unpaid again; the slip number is not reused

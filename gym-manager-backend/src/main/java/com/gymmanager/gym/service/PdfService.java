@@ -144,6 +144,7 @@ public class PdfService {
             Paragraph by = new Paragraph("Versé le " + date(p.paidOn()) + " · " + p.methodLabel(), NORMAL);
             doc.add(by);
             if (p.note() != null && !p.note().isBlank()) doc.add(new Paragraph("Note : " + p.note(), NORMAL));
+            doc.add(stampBox());
         });
     }
 

@@ -228,7 +228,8 @@ public final class Rules {
         LocalDate end = coverage.endDate();
         long remaining = coverage.remainingDays();
         BigDecimal p = (totalPaid == null ? BigDecimal.ZERO : totalPaid).setScale(2, RoundingMode.HALF_UP);
-        PaymentStatus status = paymentStatus(totalDue, p);
+        // an expired member owes the next period: never shown as paid, whatever the past periods were
+        PaymentStatus status = remaining < 0 ? PaymentStatus.IMPAYE : paymentStatus(totalDue, p);
         return new MemberComputed(periodPrice, end, remaining, p, balance(totalDue, p), status,
                 isMemberActive(enabled, remaining), situation(remaining, s.soonThreshold(), s.followThreshold()),
                 memberState(remaining, status, s.soonThreshold()));

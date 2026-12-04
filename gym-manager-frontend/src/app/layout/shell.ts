@@ -31,7 +31,6 @@ import { visibleNav } from './nav';
             }
           }
         </nav>
-        <div class="sidebar-foot muted">v1.0 · {{ config.config()?.timezone }}</div>
       </aside>
       <div class="backdrop" (click)="menuOpen.set(false)"></div>
 

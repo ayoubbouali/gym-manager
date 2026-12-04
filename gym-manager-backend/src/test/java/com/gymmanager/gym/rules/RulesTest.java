@@ -194,6 +194,16 @@ class RulesTest {
         }
 
         @Test
+        void expiredMemberIsNeverPaid() {
+            // fully paid past period, ended yesterday
+            var c = Rules.computeMember(new Rules.Coverage(d("2026-11-30"), -1), bd("250"), bd("250"), bd("250"), true,
+                    new Rules.PricingSettings(true, R2, 7, 30));
+            assertThat(c.state()).isEqualTo(MemberState.EXPIRED);
+            assertThat(c.paymentStatus()).as("expiré = impayé").isEqualTo(PaymentStatus.IMPAYE);
+            assertThat(c.balance()).isEqualByComparingTo("0");
+        }
+
+        @Test
         void activeNeedsEnabledAndNotExpired() {
             assertThat(Rules.isMemberActive(true, 0)).isTrue();
             assertThat(Rules.isMemberActive(true, -1)).isFalse();

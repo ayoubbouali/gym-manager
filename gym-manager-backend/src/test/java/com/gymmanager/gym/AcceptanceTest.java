@@ -420,7 +420,9 @@ class AcceptanceTest {
         String receipt = JsonPath.read(firstJson, "$.receiptNumber");
         long first = ((Number) JsonPath.read(firstJson, "$.id")).longValue();
         assertThat(receipt).isEqualTo("REC-2026-0017"); // the seed used 0001 → 0016
-        assertThat((List<Object>) read(get(admin, "/api/members"), a001 + ".paymentStatus")).containsExactly("PARTIEL");
+        // A001 is expired: paying off its past period does not make it "paid", only its balance moves
+        assertThat((List<Object>) read(get(admin, "/api/members"), a001 + ".state")).containsExactly("EXPIRED");
+        assertThat((List<Object>) read(get(admin, "/api/members"), a001 + ".paymentStatus")).containsExactly("IMPAYE");
         assertThat((List<Object>) read(get(admin, "/api/members"), a001 + ".balance")).containsExactly(250.0);
 
         send(admin, "POST", "/api/payments", Map.of("memberId", id, "amount", 300, "method", "CARTE"))
@@ -428,7 +430,8 @@ class AcceptanceTest {
         send(admin, "POST", "/api/payments", Map.of("memberId", id, "amount", 10, "method", "CARTE", "paidOn", "2026-12-01"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("paidOn"));
         long second = ((Number) read(send(admin, "POST", "/api/payments", Map.of("memberId", id, "amount", 250, "method", "CARTE")), "$.id")).longValue();
-        assertThat((List<Object>) read(get(admin, "/api/members"), a001 + ".paymentStatus")).containsExactly("PAYE");
+        assertThat((List<Object>) read(get(admin, "/api/members"), a001 + ".paymentStatus")).containsExactly("IMPAYE");
+        assertThat((List<Object>) read(get(admin, "/api/members"), a001 + ".balance")).containsExactly(0.0);
 
         setting("club.phone", "0522001122");
         var pdf = get(admin, "/api/payments/" + second + "/receipt.pdf").andExpect(status().isOk()).andReturn().getResponse();
